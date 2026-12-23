@@ -5,30 +5,18 @@ config_version=5
 config/name="NEXUS"
 run/main_scene="res://scenes/main.tscn"
 
-[input]
+[display]
 
-move_left={
-"deadzone": 0.2,
-"events": []
-}
-
-move_right={
-"deadzone": 0.2,
-"events": []
-}
-
-move_forward={
-"deadzone": 0.2,
-"events": []
-}
-
-move_back={
-"deadzone": 0.2,
-"events": []
-}
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
 
 [rendering]
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
+
+[physics]
+
+3d/default_gravity=9.8
