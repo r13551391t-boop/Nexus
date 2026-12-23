@@ -3,8 +3,6 @@
 .import/
 
 # Export files
-export.cfg
-export_presets.cfg
 
 # Temporary files
 *.tmp
