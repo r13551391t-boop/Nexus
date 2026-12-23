@@ -1,1 +1,62 @@
+name: NEXUS Android APK Builder
 
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build-android:
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout NEXUS
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android packages
+        run: |
+          sdkmanager "platform-tools"
+          sdkmanager "platforms;android-35"
+          sdkmanager "build-tools;35.0.1"
+          sdkmanager "cmdline-tools;latest"
+          sdkmanager "cmake;3.10.2.4988404"
+          sdkmanager "ndk;28.1.13356709"
+
+      - name: Setup Godot 4.7.2
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.7.2
+          use-dotnet: false
+          include-templates: true
+
+      - name: Import NEXUS project
+        run: |
+          godot --headless --editor --path . --import
+
+      - name: Create build directory
+        run: mkdir -p build
+
+      - name: Export Android APK
+        run: |
+          godot --headless --path . \
+            --export-release "Android" build/NEXUS.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: NEXUS-Android-APK
+          path: build/NEXUS.apk
+          if-no-files-found: error
