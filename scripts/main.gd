@@ -75,6 +75,7 @@ var rng := RandomNumberGenerator.new()
 var player_body_mesh: MeshInstance3D
 var player_head_mesh: MeshInstance3D
 var player_visor_mesh: MeshInstance3D
+var skin_accent_meshes: Array[MeshInstance3D] = []
 var player_animation: AnimationPlayer
 var camera_yaw := 0.0
 var camera_pitch := 0.48
@@ -470,6 +471,20 @@ func _create_player() -> void:
 		boot.position = Vector3(side * 0.22, 0.12, -0.12)
 		boot.material_override = _material(Color(0.025, 0.04, 0.055), 0.62, 0.32)
 		player.add_child(boot)
+
+	# Color-coded shoulder light bars keep every unlocked suit visibly distinct,
+	# including when the animated GLB hero model is active.
+	skin_accent_meshes.clear()
+	for side in [-1.0, 1.0]:
+		var accent := MeshInstance3D.new()
+		var accent_mesh := BoxMesh.new()
+		accent_mesh.size = Vector3(0.25, 0.075, 0.34)
+		accent.mesh = accent_mesh
+		accent.position = Vector3(side * 0.34, 1.43, -0.035)
+		accent.rotation.z = side * -0.12
+		accent.material_override = _glow_material(SKIN_COLORS[selected_skin])
+		player.add_child(accent)
+		skin_accent_meshes.append(accent)
 
 	add_child(player)
 
@@ -1280,13 +1295,17 @@ func _change_skin(direction: int) -> void:
 
 
 func _apply_skin(index: int) -> void:
-	if player_body_mesh == null:
-		return
-	var color: Color = SKIN_COLORS[index]
-	player_body_mesh.material_override = _material(color, 0.3, 0.15)
-	player_head_mesh.material_override = _material(color.lightened(0.18), 0.28, 0.1)
+	var safe_index := posmod(index, SKIN_COLORS.size())
+	var color: Color = SKIN_COLORS[safe_index]
+	if player_body_mesh != null:
+		player_body_mesh.material_override = _material(color, 0.3, 0.15)
+	if player_head_mesh != null:
+		player_head_mesh.material_override = _material(color.lightened(0.18), 0.28, 0.1)
+	for accent in skin_accent_meshes:
+		if is_instance_valid(accent):
+			accent.material_override = _glow_material(color)
 	if skin_label != null:
-		skin_label.text = "SUIT: " + SKIN_NAMES[index]
+		skin_label.text = "SUIT: " + SKIN_NAMES[safe_index]
 	_save_progress()
 
 
