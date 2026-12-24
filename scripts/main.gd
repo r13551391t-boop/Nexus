@@ -785,6 +785,26 @@ func _create_hud() -> void:
 	health_label.add_theme_font_size_override("font_size", 16)
 	health_label.add_theme_color_override("font_color", Color(1.0, 0.42, 0.36))
 	root.add_child(health_label)
+	health_bar = ProgressBar.new()
+	health_bar.anchor_left = 1.0
+	health_bar.anchor_right = 1.0
+	health_bar.offset_left = -260.0
+	health_bar.offset_right = -20.0
+	health_bar.offset_top = 78.0
+	health_bar.offset_bottom = 88.0
+	health_bar.min_value = 0.0
+	health_bar.max_value = 100.0
+	health_bar.value = health
+	health_bar.show_percentage = false
+	var health_track := StyleBoxFlat.new()
+	health_track.bg_color = Color(0.10, 0.15, 0.20, 0.95)
+	health_track.set_corner_radius_all(5)
+	health_bar.add_theme_stylebox_override("background", health_track)
+	var health_fill := StyleBoxFlat.new()
+	health_fill.bg_color = Color(0.12, 0.88, 0.64, 0.98)
+	health_fill.set_corner_radius_all(5)
+	health_bar.add_theme_stylebox_override("fill", health_fill)
+	root.add_child(health_bar)
 	wave_label = Label.new()
 	wave_label.anchor_left = 0.5
 	wave_label.anchor_right = 0.5
@@ -1139,7 +1159,7 @@ func _create_button(root: Control, text_value: String, anchor_x: float, anchor_y
 	button.anchor_bottom = anchor_y
 	var is_direction := text_value in ["▲", "▼", "◀", "▶"]
 	var is_primary := action == "fire"
-	var button_size := Vector2(66.0, 56.0) if is_direction else (Vector2(82.0, 64.0) if is_primary else Vector2(72.0, 58.0))
+	var button_size := Vector2(68.0, 60.0) if is_direction else (Vector2(90.0, 76.0) if is_primary else Vector2(78.0, 66.0))
 	button.offset_left = -button_size.x * 0.5
 	button.offset_right = button_size.x * 0.5
 	button.offset_top = -button_size.y * 0.5
@@ -1147,7 +1167,21 @@ func _create_button(root: Control, text_value: String, anchor_x: float, anchor_y
 	button.custom_minimum_size = button_size
 	button.focus_mode = Control.FOCUS_NONE
 	button.mouse_filter = Control.MOUSE_FILTER_STOP
-	_skin_button_appearance(button, Color(0.10, 0.78, 0.96) if is_primary else Color(0.20, 0.65, 0.82), is_primary or is_direction)
+	var accent := Color(0.12, 0.78, 0.96)
+	if action == "fire":
+		accent = Color(1.0, 0.30, 0.22)
+	elif action == "jump":
+		accent = Color(0.12, 0.88, 0.92)
+	elif action == "sprint":
+		accent = Color(1.0, 0.68, 0.20)
+	elif action == "interact":
+		accent = Color(0.20, 0.88, 0.62)
+	_skin_button_appearance(button, accent, is_primary or is_direction)
+	button.add_theme_font_size_override("font_size", 17 if is_primary else (18 if is_direction else 13))
+	for state_name in ["normal", "hover", "pressed"]:
+		var state_style := button.get_theme_stylebox(state_name).duplicate() as StyleBoxFlat
+		state_style.set_corner_radius_all(24 if is_direction else 19)
+		button.add_theme_stylebox_override(state_name, state_style)
 	button.button_down.connect(_on_control_down.bind(action))
 	button.button_up.connect(_on_control_up.bind(action))
 	root.add_child(button)
@@ -1253,6 +1287,7 @@ var weapon_damage: Array[int] = [34, 75, 14]
 var weapon_fire_delay: Array[float] = [0.16, 0.72, 0.075]
 var weapon_label: Label
 var health_label: Label
+var health_bar: ProgressBar
 
 
 func _create_city() -> void:
@@ -2645,6 +2680,18 @@ func _update_combat_hud() -> void:
 		weapon_label.text = "%s  LV.%d  %02d / %03d" % [weapon_names[selected_weapon], weapon_upgrade_levels[selected_weapon], weapon_ammo[selected_weapon], weapon_reserve[selected_weapon]]
 	if health_label != null:
 		health_label.text = "HEALTH  %03d / 100" % health
+	if health_bar != null:
+		health_bar.value = clampf(float(health), 0.0, 100.0)
+		if health <= 30:
+			var danger_fill := StyleBoxFlat.new()
+			danger_fill.bg_color = Color(1.0, 0.20, 0.18, 0.98)
+			danger_fill.set_corner_radius_all(5)
+			health_bar.add_theme_stylebox_override("fill", danger_fill)
+		else:
+			var safe_fill := StyleBoxFlat.new()
+			safe_fill.bg_color = Color(0.12, 0.88, 0.64, 0.98)
+			safe_fill.set_corner_radius_all(5)
+			health_bar.add_theme_stylebox_override("fill", safe_fill)
 
 
 func _update_wave_hud() -> void:
