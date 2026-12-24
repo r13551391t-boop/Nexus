@@ -699,14 +699,16 @@ func _create_hud() -> void:
 	skin_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
 	root.add_child(skin_label)
 
-	_create_button(root, "UP", 0.08, 0.70, "move_forward")
-	_create_button(root, "DOWN", 0.08, 0.86, "move_back")
-	_create_button(root, "LEFT", 0.01, 0.78, "move_left")
-	_create_button(root, "RIGHT", 0.15, 0.78, "move_right")
-	_create_button(root, "JUMP", 0.86, 0.78, "jump")
-	_create_button(root, "RUN", 0.86, 0.62, "sprint")
-	_create_button(root, "FIRE", 0.86, 0.91, "fire")
-	_create_button(root, "CAR", 0.73, 0.91, "interact")
+	# Floating glass-style touch controls: a compact D-pad on the left and
+	# large action buttons on the right, with centers kept inside the screen.
+	_create_button(root, "▲", 0.18, 0.72, "move_forward")
+	_create_button(root, "▼", 0.18, 0.92, "move_back")
+	_create_button(root, "◀", 0.10, 0.82, "move_left")
+	_create_button(root, "▶", 0.26, 0.82, "move_right")
+	_create_button(root, "JUMP", 0.86, 0.73, "jump")
+	_create_button(root, "RUN", 0.86, 0.59, "sprint")
+	_create_button(root, "FIRE", 0.86, 0.89, "fire")
+	_create_button(root, "CAR", 0.72, 0.89, "interact")
 	_create_combat_button(root, "WEAPON", 0.69, 0.16, _cycle_weapon)
 	_create_combat_button(root, "RELOAD", 0.82, 0.16, _reload_weapon)
 	weapon_label = Label.new()
@@ -966,6 +968,39 @@ func _update_economy_hud() -> void:
 	if credits_label != null:
 		credits_label.text = "CREDITS  %04d" % credits
 
+func _button_style(background: Color, border: Color, raised: bool = true) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = background
+	style.border_color = border
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(17)
+	style.shadow_color = Color(0.0, 0.0, 0.0, 0.34)
+	style.shadow_size = 7 if raised else 2
+	style.shadow_offset = Vector2(0.0, 3.0) if raised else Vector2.ZERO
+	style.content_margin_left = 8.0
+	style.content_margin_right = 8.0
+	style.content_margin_top = 5.0
+	style.content_margin_bottom = 5.0
+	return style
+
+
+func _skin_button_appearance(button: Button, accent: Color, primary: bool = false) -> void:
+	var base := Color(0.025, 0.075, 0.11, 0.78)
+	var hover := Color(0.045, 0.16, 0.21, 0.94)
+	var down := accent.darkened(0.20)
+	button.add_theme_stylebox_override("normal", _button_style(base, accent.darkened(0.18)))
+	button.add_theme_stylebox_override("hover", _button_style(hover, accent, false))
+	button.add_theme_stylebox_override("pressed", _button_style(down, accent.lightened(0.22), false))
+	button.add_theme_stylebox_override("disabled", _button_style(Color(0.035, 0.045, 0.055, 0.55), Color(0.25, 0.30, 0.34, 0.45), false))
+	button.add_theme_stylebox_override("focus", _button_style(base, accent, false))
+	button.add_theme_color_override("font_color", Color(0.82, 0.94, 1.0))
+	button.add_theme_color_override("font_hover_color", Color.WHITE)
+	button.add_theme_color_override("font_pressed_color", Color.WHITE)
+	button.add_theme_font_size_override("font_size", 16 if primary else 13)
+	button.add_theme_color_override("font_outline_color", Color(0.0, 0.025, 0.045, 0.9))
+	button.add_theme_constant_override("outline_size", 1)
+
+
 func _create_button(root: Control, text_value: String, anchor_x: float, anchor_y: float, action: String) -> void:
 	var button := Button.new()
 	button.text = text_value
@@ -973,12 +1008,17 @@ func _create_button(root: Control, text_value: String, anchor_x: float, anchor_y
 	button.anchor_top = anchor_y
 	button.anchor_right = anchor_x
 	button.anchor_bottom = anchor_y
-	button.offset_right = 76.0
-	button.offset_bottom = 58.0
-	button.custom_minimum_size = Vector2(76.0, 58.0)
+	var is_direction := text_value in ["▲", "▼", "◀", "▶"]
+	var is_primary := action == "fire"
+	var button_size := Vector2(66.0, 56.0) if is_direction else (Vector2(82.0, 64.0) if is_primary else Vector2(72.0, 58.0))
+	button.offset_left = -button_size.x * 0.5
+	button.offset_right = button_size.x * 0.5
+	button.offset_top = -button_size.y * 0.5
+	button.offset_bottom = button_size.y * 0.5
+	button.custom_minimum_size = button_size
 	button.focus_mode = Control.FOCUS_NONE
-	button.add_theme_font_size_override("font_size", 14)
-	button.modulate = Color(0.75, 0.92, 1.0, 0.92)
+	button.mouse_filter = Control.MOUSE_FILTER_STOP
+	_skin_button_appearance(button, Color(0.10, 0.78, 0.96) if is_primary else Color(0.20, 0.65, 0.82), is_primary or is_direction)
 	button.button_down.connect(_on_control_down.bind(action))
 	button.button_up.connect(_on_control_up.bind(action))
 	root.add_child(button)
@@ -991,16 +1031,17 @@ func _create_combat_button(root: Control, label_text: String, anchor_x: float, a
 	button.anchor_right = anchor_x
 	button.anchor_top = anchor_y
 	button.anchor_bottom = anchor_y
-	button.offset_left = -42.0
-	button.offset_right = 42.0
-	button.offset_top = -22.0
-	button.offset_bottom = 22.0
-	button.custom_minimum_size = Vector2(84.0, 44.0)
+	button.offset_left = -43.0
+	button.offset_right = 43.0
+	button.offset_top = -23.0
+	button.offset_bottom = 23.0
+	button.custom_minimum_size = Vector2(86.0, 46.0)
 	button.focus_mode = Control.FOCUS_NONE
+	_skin_button_appearance(button, Color(0.12, 0.78, 0.88), false)
 	button.add_theme_font_size_override("font_size", 12)
-	button.modulate = Color(0.72, 0.9, 1.0, 0.94)
 	button.pressed.connect(callback)
 	root.add_child(button)
+
 
 func _create_skin_button(root: Control, label_text: String, anchor_x: float, left: float, right: float, top: float, bottom: float) -> void:
 	var button := Button.new()
@@ -1015,13 +1056,9 @@ func _create_skin_button(root: Control, label_text: String, anchor_x: float, lef
 	button.offset_bottom = bottom
 	button.custom_minimum_size = Vector2(58.0, 42.0)
 	button.focus_mode = Control.FOCUS_NONE
+	_skin_button_appearance(button, Color(0.92, 0.66, 0.20), false)
 	button.add_theme_font_size_override("font_size", 12)
-	if label_text == "WEAPON":
-		button.pressed.connect(_cycle_weapon)
-	elif label_text == "RELOAD":
-		button.pressed.connect(_reload_weapon)
-	else:
-		button.pressed.connect(_change_skin.bind(-1 if label_text.contains("◀") else 1))
+	button.pressed.connect(_change_skin.bind(-1 if label_text.contains("◀") else 1))
 	root.add_child(button)
 
 
