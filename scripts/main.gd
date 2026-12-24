@@ -534,7 +534,9 @@ func _physics_process(delta: float) -> void:
 	if player == null or game_finished or menu_open:
 		return
 	if Input.is_action_just_pressed("interact"):
-		if not _try_garage_repair():
+		if driving:
+			_try_garage_repair()
+		else:
 			_toggle_vehicle()
 	if driving:
 		_drive_vehicle(delta)
@@ -666,7 +668,7 @@ func _create_hud() -> void:
 	vehicle_damage_label.text = "VEHICLE // --"
 	root.add_child(vehicle_damage_label)
 	garage_hint_label = Label.new()
-	garage_hint_label.position = Vector2(26.0, 132.0)
+	garage_hint_label.position = Vector2(26.0, 270.0)
 	garage_hint_label.add_theme_font_size_override("font_size", 13)
 	garage_hint_label.add_theme_color_override("font_color", Color(0.25, 0.9, 1.0))
 	garage_hint_label.text = "NEXUS GARAGE // PRESS INTERACT TO REPAIR NEAR THE BLUE BAY"
