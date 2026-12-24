@@ -49,6 +49,13 @@ jobs:
           use-dotnet: false
           include-templates: true
 
+      - name: Download CC0 character asset
+        run: |
+          set -euo pipefail
+          mkdir -p assets/characters
+          curl -L --fail --retry 3 "https://huggingface.co/datasets/codepawl/quaternius-glb/resolve/main/engine/animatedmen__Male_Casual/animatedmen__Male_Casual.glb?download=true" -o assets/characters/male_casual.glb
+          test -s assets/characters/male_casual.glb
+
       - name: Import NEXUS project
         run: |
           godot --headless --editor --path . --import
