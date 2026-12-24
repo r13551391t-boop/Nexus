@@ -808,11 +808,11 @@ func _create_main_menu(root: Control) -> void:
 	menu_panel.anchor_top = 0.5
 	menu_panel.anchor_right = 0.5
 	menu_panel.anchor_bottom = 0.5
-	menu_panel.offset_left = -175.0
-	menu_panel.offset_top = -220.0
-	menu_panel.offset_right = 175.0
-	menu_panel.offset_bottom = 220.0
-	menu_panel.custom_minimum_size = Vector2(350.0, 440.0)
+	menu_panel.offset_left = -185.0
+	menu_panel.offset_top = -270.0
+	menu_panel.offset_right = 185.0
+	menu_panel.offset_bottom = 270.0
+	menu_panel.custom_minimum_size = Vector2(370.0, 540.0)
 	menu_panel.add_theme_stylebox_override("panel", _menu_panel_style())
 	root.add_child(menu_panel)
 	var layout := VBoxContainer.new()
@@ -832,6 +832,8 @@ func _create_main_menu(root: Control) -> void:
 	_add_menu_button(layout, "START MISSION", _start_mission)
 	_add_menu_button(layout, "NEXT CHARACTER", _cycle_unlocked_skin)
 	_add_menu_button(layout, "UNLOCK NEXT SUIT  //  150 CR", _unlock_next_skin)
+	_add_menu_button(layout, "ARMORY // PUMP SHOTGUN  -  250 CR", _buy_shotgun)
+	_add_menu_button(layout, "ARMORY // SMG  -  350 CR", _buy_smg)
 	_add_menu_button(layout, "AMMO SUPPLY  //  100 CR", _buy_ammo)
 	_add_menu_button(layout, "UPGRADE CURRENT WEAPON  //  120 CR", _upgrade_weapon)
 	_add_menu_button(layout, "UPGRADE ARMOR  //  180 CR", _upgrade_armor)
@@ -899,6 +901,33 @@ func _unlock_next_skin() -> void:
 			_save_progress()
 			return
 	mission_label.text = "ALL CHARACTER SUITS UNLOCKED"
+
+func _buy_shotgun() -> void:
+	_buy_weapon(1, 250)
+
+func _buy_smg() -> void:
+	_buy_weapon(2, 350)
+
+func _buy_weapon(index: int, price: int) -> void:
+	if index < 0 or index >= unlocked_weapons.size():
+		return
+	if unlocked_weapons[index]:
+		_select_weapon(index)
+		if mission_label != null:
+			mission_label.text = "%s ALREADY OWNED" % weapon_names[index]
+		return
+	if credits < price:
+		if mission_label != null:
+			mission_label.text = "NOT ENOUGH CREDITS // NEED %d" % price
+		return
+	credits -= price
+	unlocked_weapons[index] = true
+	selected_weapon = index
+	_update_combat_hud()
+	_update_economy_hud()
+	_save_progress()
+	if mission_label != null:
+		mission_label.text = "ARMORY PURCHASE // %s UNLOCKED" % weapon_names[index]
 
 func _buy_ammo() -> void:
 	if credits < 100:
@@ -969,6 +998,9 @@ func _load_progress() -> void:
 	var saved_skins: Array = config.get_value("player", "unlocked_skins", [true, false, false, false, false])
 	for i in range(mini(saved_skins.size(), unlocked_skins.size())):
 		unlocked_skins[i] = bool(saved_skins[i])
+	var saved_weapons: Array = config.get_value("player", "unlocked_weapons", [true, false, false])
+	for i in range(mini(saved_weapons.size(), unlocked_weapons.size())):
+		unlocked_weapons[i] = bool(saved_weapons[i])
 	var saved_upgrades: Array = config.get_value("player", "weapon_upgrades", [0, 0, 0])
 	for i in range(mini(saved_upgrades.size(), weapon_upgrade_levels.size())):
 		weapon_upgrade_levels[i] = clampi(int(saved_upgrades[i]), 0, 5)
@@ -983,6 +1015,7 @@ func _save_progress() -> void:
 	config.set_value("player", "armor_level", armor_level)
 	config.set_value("player", "unlocked_skins", unlocked_skins)
 	config.set_value("player", "weapon_upgrades", weapon_upgrade_levels)
+	config.set_value("player", "unlocked_weapons", unlocked_weapons)
 	config.set_value("player", "selected_skin", selected_skin)
 	var error := config.save("user://nexus_progress.cfg")
 	if error != OK:
@@ -1143,6 +1176,7 @@ var selected_weapon := 0
 var weapon_ammo: Array[int] = [30, 8, 60]
 var weapon_reserve: Array[int] = [150, 40, 240]
 var weapon_names := ["ASSAULT RIFLE", "PUMP SHOTGUN", "SMG"]
+var unlocked_weapons: Array[bool] = [true, false, false]
 var weapon_damage: Array[int] = [34, 75, 14]
 var weapon_fire_delay: Array[float] = [0.16, 0.72, 0.075]
 var weapon_label: Label
@@ -2489,12 +2523,21 @@ func _damage_bot(bot: CharacterBody3D, amount: int) -> void:
 
 
 func _select_weapon(index: int) -> void:
-	selected_weapon = clampi(index, 0, weapon_names.size() - 1)
+	var safe_index := clampi(index, 0, weapon_names.size() - 1)
+	if not unlocked_weapons[safe_index]:
+		if mission_label != null:
+			mission_label.text = "ARMORY LOCKED // BUY THIS WEAPON FIRST"
+		return
+	selected_weapon = safe_index
 	_update_combat_hud()
 
 
 func _cycle_weapon() -> void:
-	_select_weapon((selected_weapon + 1) % weapon_names.size())
+	for step in range(1, weapon_names.size() + 1):
+		var candidate := (selected_weapon + step) % weapon_names.size()
+		if unlocked_weapons[candidate]:
+			_select_weapon(candidate)
+			return
 
 
 func _reload_weapon() -> void:
