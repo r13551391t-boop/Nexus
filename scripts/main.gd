@@ -89,6 +89,9 @@ var city_environment: Environment
 var city_sun: DirectionalLight3D
 var day_clock := 0.28
 var day_cycle_enabled := true
+var pedestrians: Array[Node3D] = []
+var ambient_traffic: Array[Node3D] = []
+var pedestrian_rethink := 0.0
 
 
 func _create_startup_diagnostic() -> void:
@@ -471,6 +474,8 @@ func _process(delta: float) -> void:
 	for pickup in supply_pickups:
 		if is_instance_valid(pickup):
 			pickup.rotate_y(delta * 1.8)
+	_update_pedestrians(delta)
+	_update_ambient_traffic(delta)
 
 
 
@@ -1062,6 +1067,8 @@ func _create_city() -> void:
 	_create_outer_district()
 	_create_service_landmarks()
 	_create_supply_pickups()
+	_create_pedestrians()
+	_create_ambient_traffic()
 
 
 func _create_outer_district() -> void:
@@ -1294,6 +1301,103 @@ func _update_day_night(delta: float) -> void:
 	if city_environment != null:
 		city_environment.ambient_light_color = Color(0.055, 0.09, 0.18).lerp(Color(0.56, 0.68, 0.82), daylight)
 		city_environment.ambient_light_energy = lerpf(0.28, 0.82, daylight)
+
+
+func _create_pedestrians() -> void:
+	# Ambient city residents use lightweight procedural characters for mobile performance.
+	var outfits := [Color(0.16, 0.48, 0.72), Color(0.72, 0.28, 0.18), Color(0.22, 0.58, 0.34), Color(0.52, 0.34, 0.68), Color(0.72, 0.58, 0.22)]
+	for i in range(10):
+		var npc := Node3D.new()
+		npc.name = "CityPedestrian_%02d" % i
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var street := float((i % 5) - 2) * 34.0
+		npc.position = Vector3(side * 12.7, 0.0, street + rng.randf_range(-7.0, 7.0))
+		npc.set_meta("walk_axis", Vector3(0.0, 0.0, 1.0) if i % 2 == 0 else Vector3(1.0, 0.0, 0.0))
+		npc.set_meta("walk_sign", 1.0 if i % 3 == 0 else -1.0)
+		npc.set_meta("walk_speed", rng.randf_range(1.0, 1.65))
+		npc.set_meta("walk_limit", 13.0)
+		npc.set_meta("walk_origin", npc.position)
+		npc.set_meta("walk_phase", rng.randf_range(0.0, TAU))
+		var torso := MeshInstance3D.new()
+		var torso_mesh := CapsuleMesh.new()
+		torso_mesh.radius = 0.32
+		torso_mesh.height = 1.25
+		torso.mesh = torso_mesh
+		torso.position.y = 0.95
+		torso.material_override = _material(outfits[i % outfits.size()], 0.62)
+		npc.add_child(torso)
+		var head := MeshInstance3D.new()
+		var head_mesh := SphereMesh.new()
+		head_mesh.radius = 0.23
+		head.mesh = head_mesh
+		head.position.y = 1.72
+		head.material_override = _material(Color(0.68, 0.48, 0.34), 0.82)
+		npc.add_child(head)
+		var legs := MeshInstance3D.new()
+		var leg_mesh := BoxMesh.new()
+		leg_mesh.size = Vector3(0.48, 0.62, 0.25)
+		legs.mesh = leg_mesh
+		legs.position = Vector3(0.0, 0.34, 0.0)
+		legs.material_override = _material(Color(0.10, 0.14, 0.20), 0.9)
+		npc.add_child(legs)
+		add_child(npc)
+		pedestrians.append(npc)
+
+
+func _update_pedestrians(delta: float) -> void:
+	for npc in pedestrians:
+		if not is_instance_valid(npc):
+			continue
+		var axis: Vector3 = npc.get_meta("walk_axis", Vector3.FORWARD)
+		var sign_value: float = float(npc.get_meta("walk_sign", 1.0))
+		var speed: float = float(npc.get_meta("walk_speed", 1.2))
+		var origin: Vector3 = npc.get_meta("walk_origin", npc.position)
+		var limit: float = float(npc.get_meta("walk_limit", 13.0))
+		npc.position += axis * sign_value * speed * delta
+		var travelled := (npc.position - origin).dot(axis)
+		if absf(travelled) >= limit:
+			npc.set_meta("walk_sign", -sign_value)
+			npc.rotation.y = PI if sign_value > 0.0 else 0.0
+		var phase := float(npc.get_meta("walk_phase", 0.0)) + delta * speed * 5.0
+		npc.set_meta("walk_phase", phase)
+		var legs := npc.get_node_or_null("MeshInstance3D3") as MeshInstance3D
+		if legs != null:
+			legs.rotation.x = sin(phase) * 0.12
+
+
+func _create_ambient_traffic() -> void:
+	# Cars circulate on the outer avenues; they are visual traffic, separate from player vehicles.
+	for i in range(6):
+		var car := _make_car(i + 1)
+		var axis := Vector3.RIGHT if i % 2 == 0 else Vector3.FORWARD
+		var lane := -5.0 if i % 3 == 0 else 5.0
+		if axis.x != 0.0:
+			car.position = Vector3(rng.randf_range(-112.0, 112.0), 0.0, lane)
+		else:
+			car.position = Vector3(lane, 0.0, rng.randf_range(-112.0, 112.0))
+		var direction := 1.0 if i % 3 == 0 else -1.0
+		car.set_meta("traffic_axis", axis)
+		car.set_meta("traffic_direction", direction)
+		car.set_meta("traffic_speed", rng.randf_range(5.0, 8.0))
+		car.rotation.y = (PI * 0.5 if direction > 0.0 else -PI * 0.5) if axis.x != 0.0 else (0.0 if direction > 0.0 else PI)
+		add_child(car)
+		ambient_traffic.append(car)
+
+
+func _update_ambient_traffic(delta: float) -> void:
+	for car in ambient_traffic:
+		if not is_instance_valid(car):
+			continue
+		var axis: Vector3 = car.get_meta("traffic_axis", Vector3.FORWARD)
+		var direction: float = float(car.get_meta("traffic_direction", 1.0))
+		var speed: float = float(car.get_meta("traffic_speed", 6.0))
+		car.position += axis * direction * speed * delta
+		var coordinate := car.position.x if axis.x != 0.0 else car.position.z
+		if absf(coordinate) > 124.0:
+			if axis.x != 0.0:
+				car.position.x = -signf(coordinate) * 122.0
+			else:
+				car.position.z = -signf(coordinate) * 122.0
 
 
 func _create_road(pos: Vector3, size: Vector2) -> void:
