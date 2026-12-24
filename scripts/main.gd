@@ -102,6 +102,13 @@ var police_siren_timer := 0.0
 var wanted_label: Label
 var police_red_lamp: MeshInstance3D
 var police_blue_lamp: MeshInstance3D
+var weather_particles: GPUParticles3D
+var weather_label: Label
+var wet_road_materials: Array[StandardMaterial3D] = []
+var weather_clock := 0.0
+var weather_intensity := 0.0
+var weather_target := 0.0
+var weather_is_raining := false
 
 
 func _create_startup_diagnostic() -> void:
@@ -160,6 +167,7 @@ func _ready() -> void:
 	_setup_input_map()
 	await _startup_checkpoint("Creating environment")
 	_create_environment()
+	_create_weather_system()
 	await _startup_checkpoint("Creating world")
 	_create_world()
 	await _startup_checkpoint("Creating city")
@@ -476,6 +484,7 @@ func _process(delta: float) -> void:
 		startup_overlay.visible = true
 		startup_overlay.text = "NEXUS STARTUP CHECK\\nLast completed step: " + startup_stage + "\\nIf this remains visible, startup stopped here."
 	_update_day_night(delta)
+	_update_weather(delta)
 	if player == null or camera == null:
 		return
 	var follow_target := active_vehicle if driving and active_vehicle != null else player
@@ -1656,6 +1665,71 @@ func _create_traffic_signals() -> void:
 
 
 	# A slow, continuous day/night cycle changes the sky, ambient fill and sun tint.
+func _create_weather_system() -> void:
+	# A compact GPU rain emitter keeps the weather effect affordable on phones.
+	var rain := GPUParticles3D.new()
+	rain.name = "DynamicRain"
+	rain.amount = 420 if OS.has_feature("mobile") else 900
+	rain.lifetime = 1.35
+	rain.emitting = false
+	rain.visibility_aabb = AABB(Vector3(-32.0, -24.0, -32.0), Vector3(64.0, 48.0, 64.0))
+	var process_material := ParticleProcessMaterial.new()
+	process_material.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	process_material.emission_box_extents = Vector3(24.0, 10.0, 24.0)
+	process_material.direction = Vector3(0.0, -1.0, 0.0)
+	process_material.gravity = Vector3(0.0, -24.0, 0.0)
+	process_material.initial_velocity_min = 22.0
+	process_material.initial_velocity_max = 30.0
+	process_material.scale_min = 0.035
+	process_material.scale_max = 0.055
+	rain.process_material = process_material
+	var streak := BoxMesh.new()
+	streak.size = Vector3(0.025, 0.42, 0.025)
+	var streak_material := StandardMaterial3D.new()
+	streak_material.albedo_color = Color(0.48, 0.68, 0.82, 0.72)
+	streak_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	streak_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	streak.material = streak_material
+	rain.draw_pass_1 = streak
+	add_child(rain)
+	weather_particles = rain
+	var layer := CanvasLayer.new()
+	layer.name = "WeatherHUD"
+	layer.layer = 8
+	add_child(layer)
+	weather_label = Label.new()
+	weather_label.position = Vector2(22.0, 170.0)
+	weather_label.add_theme_font_size_override("font_size", 18)
+	weather_label.add_theme_color_override("font_color", Color(0.72, 0.88, 1.0))
+	weather_label.text = "WEATHER // CLEAR"
+	layer.add_child(weather_label)
+
+
+func _update_weather(delta: float) -> void:
+	weather_clock += delta
+	# Rotate between clear skies and rain on a predictable, lightweight cycle.
+	if weather_clock >= 95.0:
+		weather_clock = 0.0
+		weather_is_raining = not weather_is_raining
+		weather_target = 1.0 if weather_is_raining else 0.0
+	weather_intensity = move_toward(weather_intensity, weather_target, delta * 0.12)
+	if weather_particles != null:
+		weather_particles.emitting = weather_intensity > 0.03
+		if is_instance_valid(player):
+			weather_particles.global_position = player.global_position + Vector3(0.0, 13.0, 0.0)
+	if city_environment != null:
+		city_environment.ambient_light_energy = lerpf(city_environment.ambient_light_energy, (0.82 if not weather_is_raining else 0.58), delta * 0.35)
+		city_environment.fog_enabled = not OS.has_feature("mobile") and weather_intensity > 0.12
+		city_environment.fog_density = lerpf(0.0011, 0.0032, weather_intensity)
+	for road_material in wet_road_materials:
+		if road_material != null:
+			road_material.roughness = lerpf(0.94, 0.24, weather_intensity)
+			road_material.metallic = lerpf(0.0, 0.22, weather_intensity)
+			road_material.albedo_color = Color(0.055, 0.075, 0.09).lerp(Color(0.035, 0.055, 0.075), weather_intensity)
+	if weather_label != null:
+		weather_label.text = "WEATHER // " + ("RAIN" if weather_intensity > 0.35 else "CLEAR")
+
+
 func _update_day_night(delta: float) -> void:
 	if day_cycle_enabled:
 		day_clock = fposmod(day_clock + delta / 420.0, 1.0)
@@ -1805,7 +1879,9 @@ func _create_road(pos: Vector3, size: Vector2) -> void:
 	mesh.size = Vector3(size.x, 0.06, size.y)
 	road.mesh = mesh
 	road.position = pos
-	road.material_override = _material(Color(0.055, 0.075, 0.09), 0.94)
+	var road_material := _material(Color(0.055, 0.075, 0.09), 0.94)
+	road.material_override = road_material
+	wet_road_materials.append(road_material)
 	add_child(road)
 	# Broken lane markers, kept as few meshes for mobile rendering.
 	if size.x < size.y:
