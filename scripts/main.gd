@@ -648,6 +648,28 @@ func _create_hud() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_PASS
 	layer.add_child(root)
 
+	# Layered glass panels keep the combat HUD readable over bright city scenes.
+	var left_card := _make_hud_glass_panel(Vector2(12.0, 8.0), Vector2(330.0, 106.0), Color(0.18, 0.82, 1.0))
+	root.add_child(left_card)
+	var map_card := _make_hud_glass_panel(Vector2(10.0, 110.0), Vector2(158.0, 158.0), Color(0.20, 0.92, 0.78))
+	root.add_child(map_card)
+	var right_card := Panel.new()
+	right_card.anchor_left = 1.0
+	right_card.anchor_right = 1.0
+	right_card.offset_left = -286.0
+	right_card.offset_right = -10.0
+	right_card.offset_top = 8.0
+	right_card.offset_bottom = 116.0
+	var right_style := StyleBoxFlat.new()
+	right_style.bg_color = Color(0.012, 0.035, 0.060, 0.78)
+	right_style.border_color = Color(0.18, 0.76, 0.96, 0.72)
+	right_style.set_border_width_all(1)
+	right_style.set_corner_radius_all(16)
+	right_style.shadow_color = Color(0.0, 0.55, 0.9, 0.18)
+	right_style.shadow_size = 10
+	right_card.add_theme_stylebox_override("panel", right_style)
+	root.add_child(right_card)
+
 	var title := Label.new()
 	title.text = "N E X U S"
 	title.position = Vector2(26.0, 15.0)
@@ -1088,6 +1110,24 @@ func _skin_button_appearance(button: Button, accent: Color, primary: bool = fals
 	button.add_theme_font_size_override("font_size", 16 if primary else 13)
 	button.add_theme_color_override("font_outline_color", Color(0.0, 0.025, 0.045, 0.95))
 	button.add_theme_constant_override("outline_size", 2)
+
+
+
+func _make_hud_glass_panel(panel_position: Vector2, panel_size: Vector2, accent: Color) -> Panel:
+	var panel := Panel.new()
+	panel.position = panel_position
+	panel.size = panel_size
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.012, 0.035, 0.060, 0.76)
+	style.border_color = Color(accent.r, accent.g, accent.b, 0.72)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(16)
+	style.shadow_color = Color(accent.r, accent.g, accent.b, 0.16)
+	style.shadow_size = 9
+	style.shadow_offset = Vector2(0.0, 3.0)
+	panel.add_theme_stylebox_override("panel", style)
+	return panel
 
 
 func _create_button(root: Control, text_value: String, anchor_x: float, anchor_y: float, action: String) -> void:
