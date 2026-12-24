@@ -1137,11 +1137,97 @@ func _create_city() -> void:
 	_create_city_details()
 	_create_traffic_signals()
 	_create_outer_district()
+	_create_neighborhood_parks()
 	_create_service_landmarks()
 	_create_shopfronts()
 	_create_supply_pickups()
 	_create_pedestrians()
 	_create_ambient_traffic()
+
+
+func _create_park_tree(parent: Node3D, position: Vector3, variant: int) -> void:
+	var trunk := MeshInstance3D.new()
+	var trunk_mesh := CylinderMesh.new()
+	trunk_mesh.top_radius = 0.16
+	trunk_mesh.bottom_radius = 0.24
+	trunk_mesh.height = 2.0
+	trunk.mesh = trunk_mesh
+	trunk.position = position + Vector3(0.0, 1.0, 0.0)
+	trunk.material_override = _material(Color(0.24, 0.13, 0.075), 0.92)
+	parent.add_child(trunk)
+	var crown := MeshInstance3D.new()
+	var crown_mesh := SphereMesh.new()
+	crown_mesh.radius = 1.15 if variant % 2 == 0 else 0.92
+	crown_mesh.height = 2.0
+	crown.mesh = crown_mesh
+	crown.position = position + Vector3(0.0, 2.65, 0.0)
+	crown.material_override = _material(Color(0.08, 0.30, 0.16) if variant % 2 == 0 else Color(0.12, 0.38, 0.20), 0.98)
+	parent.add_child(crown)
+
+
+func _create_neighborhood_parks() -> void:
+	# Four compact green pockets occupy the open central blocks.
+	for spot in [Vector3(-15.0, 0.0, -15.0), Vector3(15.0, 0.0, -15.0), Vector3(-15.0, 0.0, 15.0), Vector3(15.0, 0.0, 15.0)]:
+		var park := Node3D.new()
+		park.name = "NEXUS_Pocket_Park"
+		park.position = spot
+		var lawn := MeshInstance3D.new()
+		var lawn_mesh := BoxMesh.new()
+		lawn_mesh.size = Vector3(12.0, 0.12, 12.0)
+		lawn.mesh = lawn_mesh
+		lawn.position.y = 0.08
+		lawn.material_override = _material(Color(0.075, 0.25, 0.13), 0.98)
+		park.add_child(lawn)
+		var path_material := _material(Color(0.48, 0.49, 0.43), 0.98)
+		for axis in [0, 1]:
+			var path := MeshInstance3D.new()
+			var path_mesh := BoxMesh.new()
+			path_mesh.size = Vector3(1.25, 0.035, 10.0) if axis == 0 else Vector3(10.0, 0.035, 1.25)
+			path.mesh = path_mesh
+			path.position.y = 0.16
+			path.material_override = path_material
+			park.add_child(path)
+		for tree_index in range(4):
+			var tx := -4.2 if tree_index % 2 == 0 else 4.2
+			var tz := -4.2 if tree_index < 2 else 4.2
+			_create_park_tree(park, Vector3(tx, 0.0, tz), tree_index)
+		for side in [-1.0, 1.0]:
+			var bench := Node3D.new()
+			bench.position = Vector3(side * 4.0, 0.0, 0.0)
+			var seat := MeshInstance3D.new()
+			var seat_mesh := BoxMesh.new()
+			seat_mesh.size = Vector3(2.0, 0.16, 0.58)
+			seat.mesh = seat_mesh
+			seat.position.y = 0.62
+			seat.material_override = _material(Color(0.38, 0.22, 0.12), 0.88)
+			bench.add_child(seat)
+			for leg_side in [-1.0, 1.0]:
+				var leg := MeshInstance3D.new()
+				var leg_mesh := BoxMesh.new()
+				leg_mesh.size = Vector3(0.12, 0.58, 0.12)
+				leg.mesh = leg_mesh
+				leg.position = Vector3(0.0, 0.29, leg_side * 0.2)
+				leg.material_override = _material(Color(0.12, 0.15, 0.17), 0.55)
+				bench.add_child(leg)
+			park.add_child(bench)
+		var lamp_post := MeshInstance3D.new()
+		var post_mesh := CylinderMesh.new()
+		post_mesh.top_radius = 0.045
+		post_mesh.bottom_radius = 0.075
+		post_mesh.height = 2.8
+		lamp_post.mesh = post_mesh
+		lamp_post.position = Vector3(0.0, 1.4, -5.2)
+		lamp_post.material_override = _material(Color(0.12, 0.16, 0.19), 0.4)
+		park.add_child(lamp_post)
+		var lamp_head := MeshInstance3D.new()
+		var head_mesh := SphereMesh.new()
+		head_mesh.radius = 0.22
+		head_mesh.height = 0.34
+		lamp_head.mesh = head_mesh
+		lamp_head.position = Vector3(0.0, 2.82, -5.2)
+		lamp_head.material_override = _glow_material(Color(1.0, 0.78, 0.46))
+		park.add_child(lamp_head)
+		add_child(park)
 
 
 func _create_outer_district() -> void:
