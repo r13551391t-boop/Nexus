@@ -658,6 +658,12 @@ func _create_hud() -> void:
 	hud.add_theme_color_override("font_color", Color.WHITE)
 	root.add_child(hud)
 
+	vehicle_damage_label = Label.new()
+	vehicle_damage_label.position = Vector2(26.0, 112.0)
+	vehicle_damage_label.add_theme_font_size_override("font_size", 14)
+	vehicle_damage_label.add_theme_color_override("font_color", Color(0.35, 1.0, 0.72))
+	vehicle_damage_label.text = "VEHICLE // --"
+	root.add_child(vehicle_damage_label)
 	mission_label = Label.new()
 	mission_label.position = Vector2(26.0, 82.0)
 	mission_label.add_theme_font_size_override("font_size", 15)
@@ -1116,6 +1122,9 @@ var active_vehicle: Node3D
 var driving := false
 var vehicle_speed := 0.0
 var vehicle_steer := 0.0
+var vehicle_impact_cooldown := 0.0
+var vehicle_smoke: CPUParticles3D
+var vehicle_damage_label: Label
 var weapon_cooldown := 0.0
 var player_damage_cooldown := 0.0
 var selected_weapon := 0
@@ -1968,12 +1977,14 @@ func _create_building(pos: Vector3, width: float, height: float, depth: float, s
 				shape.position.y = height * 0.5
 				collision.add_child(shape)
 				building.add_child(collision)
+				building.set_meta("vehicle_half_extents", Vector2(CITY_BUILDING_SOURCE_WIDTHS[model_index] * scale_factor * 0.5, CITY_BUILDING_SOURCE_DEPTHS[model_index] * scale_factor * 0.5))
 				_add_rooftop_architecture(building, CITY_BUILDING_SOURCE_WIDTHS[model_index] * scale_factor, height, CITY_BUILDING_SOURCE_DEPTHS[model_index] * scale_factor)
 				add_child(building)
 				buildings.append(building)
 				return
 
 	# Procedural fallback keeps the city playable if an optional model is missing.
+	building.set_meta("vehicle_half_extents", Vector2(width * 0.5, depth * 0.5))
 	var palettes := [Color(0.20, 0.29, 0.38), Color(0.38, 0.31, 0.25), Color(0.24, 0.36, 0.36), Color(0.34, 0.34, 0.43)]
 	var facade := _material(palettes[style], 0.58, 0.18)
 	var body := MeshInstance3D.new()
@@ -2648,10 +2659,85 @@ func _toggle_vehicle() -> void:
 			nearest = vehicle
 	if nearest != null and nearest_distance < 5.0:
 		active_vehicle = nearest
+		vehicle_smoke = null
+		if vehicle_damage_label != null:
+			vehicle_damage_label.text = "VEHICLE // 100%"
 		driving = true
 		vehicle_speed = 0.0
 		vehicle_steer = 0.0
 		player.visible = false
+
+
+func _ensure_vehicle_damage_effects() -> void:
+	if active_vehicle == null:
+		return
+	if not active_vehicle.has_meta("vehicle_health"):
+		active_vehicle.set_meta("vehicle_health", 100)
+		vehicle_smoke = CPUParticles3D.new()
+		vehicle_smoke.name = "EngineDamageSmoke"
+		vehicle_smoke.position = Vector3(0.0, 1.7, 1.25)
+		vehicle_smoke.amount = 28
+		vehicle_smoke.lifetime = 1.35
+		vehicle_smoke.emitting = false
+		vehicle_smoke.one_shot = false
+		vehicle_smoke.direction = Vector3(0.0, 1.0, 0.0)
+		vehicle_smoke.spread = 22.0
+		vehicle_smoke.gravity = Vector3(0.0, 1.8, 0.0)
+		vehicle_smoke.initial_velocity_min = 0.4
+		vehicle_smoke.initial_velocity_max = 1.4
+		vehicle_smoke.scale_amount_min = 0.18
+		vehicle_smoke.scale_amount_max = 0.42
+		var smoke_mat := ParticleProcessMaterial.new()
+		smoke_mat.color = Color(0.16, 0.18, 0.2, 0.68)
+		vehicle_smoke.process_material = smoke_mat
+		var puff := SphereMesh.new()
+		puff.radius = 0.22
+		puff.height = 0.44
+		vehicle_smoke.draw_pass_1 = puff
+		active_vehicle.add_child(vehicle_smoke)
+
+
+func _apply_vehicle_impact(damage: int) -> void:
+	if active_vehicle == null:
+		return
+	var hp := maxi(0, int(active_vehicle.get_meta("vehicle_health", 100)) - damage)
+	active_vehicle.set_meta("vehicle_health", hp)
+	vehicle_speed *= -0.22
+	if vehicle_smoke != null and is_instance_valid(vehicle_smoke):
+		vehicle_smoke.emitting = hp <= 65
+	if vehicle_damage_label != null:
+		vehicle_damage_label.text = "VEHICLE // %d%%" % hp
+		vehicle_damage_label.modulate = Color(0.35, 1.0, 0.55) if hp > 65 else (Color(1.0, 0.65, 0.2) if hp > 30 else Color(1.0, 0.2, 0.16))
+	if hp == 0:
+		vehicle_speed = 0.0
+		if vehicle_smoke != null and is_instance_valid(vehicle_smoke):
+			vehicle_smoke.emitting = true
+		if vehicle_damage_label != null:
+			vehicle_damage_label.text = "VEHICLE // DISABLED - EXIT TO CONTINUE"
+
+
+func _check_vehicle_collision(next_position: Vector3) -> bool:
+	if active_vehicle == null:
+		return false
+	for building in buildings:
+		if not is_instance_valid(building):
+			continue
+		var extents: Vector2 = building.get_meta("vehicle_half_extents", Vector2(5.0, 5.0))
+		var local_pos := Vector3(next_position.x - building.global_position.x, 0.0, next_position.z - building.global_position.z)
+		var margin := 1.25
+		if absf(local_pos.x) < extents.x + margin and absf(local_pos.z) < extents.y + margin:
+			return true
+	for other in vehicles:
+		if other == active_vehicle or not is_instance_valid(other):
+			continue
+		if Vector2(next_position.x, next_position.z).distance_to(Vector2(other.global_position.x, other.global_position.z)) < 2.2:
+			return true
+	for other in ambient_traffic:
+		if not is_instance_valid(other):
+			continue
+		if Vector2(next_position.x, next_position.z).distance_to(Vector2(other.global_position.x, other.global_position.z)) < 2.3:
+			return true
+	return false
 
 
 func _drive_vehicle(delta: float) -> void:
@@ -2672,7 +2758,17 @@ func _drive_vehicle(delta: float) -> void:
 	var drift_factor := 1.55 if handbrake else 1.0
 	active_vehicle.rotate_y(-vehicle_steer * delta * 1.72 * speed_factor * drift_factor * signf(vehicle_speed if absf(vehicle_speed) > 0.1 else 1.0))
 	var forward := -active_vehicle.global_transform.basis.z
-	active_vehicle.global_position += forward * vehicle_speed * delta
+	var proposed_position := active_vehicle.global_position + forward * vehicle_speed * delta
+	if vehicle_impact_cooldown > 0.0:
+		vehicle_impact_cooldown = maxf(0.0, vehicle_impact_cooldown - delta)
+	if absf(vehicle_speed) > 7.0 and vehicle_impact_cooldown <= 0.0 and _check_vehicle_collision(proposed_position):
+		_ensure_vehicle_damage_effects()
+		_apply_vehicle_impact(clampi(int(absf(vehicle_speed) * 1.8), 12, 55))
+		vehicle_impact_cooldown = 0.85
+	else:
+		active_vehicle.global_position = proposed_position
+		if not active_vehicle.has_meta("vehicle_health"):
+			_ensure_vehicle_damage_effects()
 	if handbrake and absf(vehicle_speed) > 5.0:
 		active_vehicle.global_position += active_vehicle.global_transform.basis.x * vehicle_steer * 2.2 * delta
 	var camera_offset := active_vehicle.global_transform.basis.z * 10.5 + Vector3.UP * 5.2
