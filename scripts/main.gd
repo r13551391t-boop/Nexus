@@ -7,8 +7,9 @@ const PLAYER_SPEED := 7.0
 const SPRINT_SPEED := 10.5
 const JUMP_SPEED := 7.5
 const GRAVITY := 22.0
-const WORLD_SIZE := 200.0
+const WORLD_SIZE := 280.0
 const TOTAL_CRYSTALS := 8
+const TOTAL_SUPPLIES := 6
 
 const SKIN_NAMES := ["AZURE", "EMBER", "LIME", "VIOLET", "GOLD"]
 const SKIN_COLORS := [
@@ -28,6 +29,8 @@ var collected := 0
 var game_finished := false
 var selected_skin := 0
 var crystals: Array[Area3D] = []
+var supply_pickups: Array[Area3D] = []
+var supplies_collected := 0
 var rng := RandomNumberGenerator.new()
 var player_body_mesh: MeshInstance3D
 var player_head_mesh: MeshInstance3D
@@ -341,6 +344,9 @@ func _process(delta: float) -> void:
 	for crystal in crystals:
 		if is_instance_valid(crystal):
 			crystal.rotate_y(delta * 1.4)
+	for pickup in supply_pickups:
+		if is_instance_valid(pickup):
+			pickup.rotate_y(delta * 1.8)
 
 
 func _physics_process(delta: float) -> void:
@@ -610,9 +616,9 @@ func _apply_skin(index: int) -> void:
 
 func _update_hud() -> void:
 	if hud != null:
-		hud.text = "ENERGY CORES: %d / %d" % [collected, TOTAL_CRYSTALS]
+		hud.text = "CORES %d/%d   SUPPLIES %d/%d" % [collected, TOTAL_CRYSTALS, supplies_collected, TOTAL_SUPPLIES]
 	if mission_label != null and not game_finished:
-		mission_label.text = "MISSION  //  COLLECT EVERY ENERGY CORE"
+		mission_label.text = "MISSION  //  EXPLORE THE CITY & COLLECT SUPPLIES"
 
 
 # --- NEXUS CITY COMBAT & VEHICLES UPDATE ---
@@ -636,14 +642,14 @@ var health_label: Label
 
 
 func _create_city() -> void:
-	# Main asphalt avenues and a compact downtown block around the spawn area.
-	_create_road(Vector3(0.0, 0.035, 0.0), Vector2(18.0, 190.0))
-	_create_road(Vector3(0.0, 0.04, 0.0), Vector2(190.0, 18.0))
+	# Main avenues and a compact downtown block around the spawn area.
+	_create_road(Vector3(0.0, 0.035, 0.0), Vector2(18.0, 250.0))
+	_create_road(Vector3(0.0, 0.04, 0.0), Vector2(250.0, 18.0))
 	for i in range(-4, 5):
 		if i == 0:
 			continue
-		_create_road(Vector3(float(i) * 34.0, 0.035, 0.0), Vector2(10.0, 190.0))
-		_create_road(Vector3(0.0, 0.04, float(i) * 34.0), Vector2(190.0, 10.0))
+		_create_road(Vector3(float(i) * 34.0, 0.035, 0.0), Vector2(10.0, 250.0))
+		_create_road(Vector3(0.0, 0.04, float(i) * 34.0), Vector2(250.0, 10.0))
 	for x in range(-3, 4):
 		for z in range(-3, 4):
 			if abs(x) < 2 and abs(z) < 2:
@@ -651,6 +657,160 @@ func _create_city() -> void:
 			var pos := Vector3(float(x) * 34.0 + 15.0, 0.0, float(z) * 34.0 + 15.0)
 			_create_building(pos, rng.randi_range(9, 19), rng.randi_range(12, 34), rng.randi_range(9, 18), rng.randi_range(0, 3))
 	_create_city_details()
+	_create_outer_district()
+	_create_service_landmarks()
+	_create_supply_pickups()
+
+
+func _create_outer_district() -> void:
+	# A second ring of roads opens up the edges of the larger map.
+	for offset in [-102.0, 102.0]:
+		_create_road(Vector3(offset, 0.035, 0.0), Vector2(9.0, 250.0))
+		_create_road(Vector3(0.0, 0.04, offset), Vector2(250.0, 9.0))
+	for x in [-2, 2]:
+		for z in [-2, 2]:
+			var block_pos := Vector3(float(x) * 43.0, 0.0, float(z) * 43.0)
+			_create_building(block_pos, rng.randf_range(10.0, 16.0), rng.randf_range(10.0, 22.0), rng.randf_range(10.0, 16.0), rng.randi_range(0, 3))
+
+
+func _create_service_landmarks() -> void:
+	_create_landmark_building(Vector3(78.0, 0.0, -72.0), "NEXUS HOSPITAL", Color(0.12, 0.62, 0.72), true)
+	_create_landmark_building(Vector3(-78.0, 0.0, 72.0), "CITY MARKET", Color(0.88, 0.52, 0.12), false)
+	_create_landmark_building(Vector3(78.0, 0.0, 72.0), "AMMO DEPOT", Color(0.72, 0.22, 0.18), false)
+
+
+func _create_landmark_building(pos: Vector3, title: String, accent: Color, hospital: bool) -> void:
+	var building := StaticBody3D.new()
+	building.name = title.replace(" ", "_")
+	building.position = pos
+	var shell := MeshInstance3D.new()
+	var shell_mesh := BoxMesh.new()
+	shell_mesh.size = Vector3(18.0, 9.0, 13.0)
+	shell.mesh = shell_mesh
+	shell.position.y = 4.5
+	shell.material_override = _material(Color(0.16, 0.22, 0.29), 0.7, 0.15)
+	building.add_child(shell)
+	var roof := MeshInstance3D.new()
+	var roof_mesh := BoxMesh.new()
+	roof_mesh.size = Vector3(18.8, 0.45, 13.8)
+	roof.mesh = roof_mesh
+	roof.position.y = 9.2
+	roof.material_override = _material(Color(0.055, 0.085, 0.12), 0.42, 0.35)
+	building.add_child(roof)
+	var entrance := MeshInstance3D.new()
+	var entrance_mesh := BoxMesh.new()
+	entrance_mesh.size = Vector3(3.0, 4.2, 0.18)
+	entrance.mesh = entrance_mesh
+	entrance.position = Vector3(0.0, 2.1, 6.58)
+	entrance.material_override = _glow_material(accent.darkened(0.18))
+	building.add_child(entrance)
+	for side in [-1.0, 1.0]:
+		var window := MeshInstance3D.new()
+		var window_mesh := BoxMesh.new()
+		window_mesh.size = Vector3(3.2, 2.0, 0.12)
+		window.mesh = window_mesh
+		window.position = Vector3(side * 5.0, 5.0, 6.58)
+		window.material_override = _glow_material(Color(0.18, 0.68, 0.9))
+		building.add_child(window)
+	var sign_mesh := MeshInstance3D.new()
+	var sign_box := BoxMesh.new()
+	sign_box.size = Vector3(12.0, 1.6, 0.28)
+	sign_mesh.mesh = sign_box
+	sign_mesh.position = Vector3(0.0, 8.0, 6.7)
+	sign_mesh.material_override = _glow_material(accent)
+	building.add_child(sign_mesh)
+	var sign_text := Label3D.new()
+	sign_text.text = title
+	sign_text.font_size = 48
+	sign_text.position = Vector3(0.0, 8.0, 6.9)
+	sign_text.pixel_size = 0.012
+	sign_text.modulate = Color.WHITE
+	building.add_child(sign_text)
+	if hospital:
+		var cross_vertical := MeshInstance3D.new()
+		var cross_v_mesh := BoxMesh.new()
+		cross_v_mesh.size = Vector3(0.55, 2.4, 0.18)
+		cross_vertical.mesh = cross_v_mesh
+		cross_vertical.position = Vector3(6.5, 7.0, 6.75)
+		cross_vertical.material_override = _glow_material(Color(0.9, 0.98, 1.0))
+		building.add_child(cross_vertical)
+		var cross_horizontal := MeshInstance3D.new()
+		var cross_h_mesh := BoxMesh.new()
+		cross_h_mesh.size = Vector3(2.4, 0.55, 0.18)
+		cross_horizontal.mesh = cross_h_mesh
+		cross_horizontal.position = Vector3(6.5, 7.0, 6.75)
+		cross_horizontal.material_override = cross_vertical.material_override
+		building.add_child(cross_horizontal)
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(18.0, 9.0, 13.0)
+	collision.shape = shape
+	collision.position.y = 4.5
+	building.add_child(collision)
+	add_child(building)
+
+
+func _create_supply_pickups() -> void:
+	var locations := [
+		Vector3(72.0, 0.9, -56.0), Vector3(84.0, 0.9, -56.0),
+		Vector3(-72.0, 0.9, 58.0), Vector3(-84.0, 0.9, 58.0),
+		Vector3(72.0, 0.9, 58.0), Vector3(84.0, 0.9, 58.0)
+	]
+	for i in range(locations.size()):
+		_create_supply_pickup(locations[i], "health" if i % 2 == 0 else "ammo")
+
+
+func _create_supply_pickup(pos: Vector3, kind: String) -> void:
+	var pickup := Area3D.new()
+	pickup.name = "HealthKit" if kind == "health" else "AmmoCrate"
+	pickup.position = pos
+	pickup.collision_layer = 0
+	pickup.collision_mask = 1
+	pickup.set_meta("kind", kind)
+	var box := MeshInstance3D.new()
+	var box_mesh := BoxMesh.new()
+	box_mesh.size = Vector3(0.9, 0.75, 0.9)
+	box.mesh = box_mesh
+	box.material_override = _glow_material(Color(0.12, 0.9, 0.42) if kind == "health" else Color(1.0, 0.62, 0.12))
+	pickup.add_child(box)
+	var mark := MeshInstance3D.new()
+	var mark_mesh := BoxMesh.new()
+	mark_mesh.size = Vector3(0.18, 0.82, 0.12) if kind == "health" else Vector3(0.58, 0.12, 0.12)
+	mark.mesh = mark_mesh
+	mark.material_override = _material(Color.WHITE, 0.45)
+	pickup.add_child(mark)
+	var ring := MeshInstance3D.new()
+	var ring_mesh := TorusMesh.new()
+	ring_mesh.inner_radius = 0.72
+	ring_mesh.outer_radius = 0.82
+	ring.mesh = ring_mesh
+	ring.rotation.x = PI * 0.5
+	ring.material_override = _glow_material(Color(0.12, 0.9, 0.42) if kind == "health" else Color(1.0, 0.62, 0.12))
+	pickup.add_child(ring)
+	var collision := CollisionShape3D.new()
+	var sphere := SphereShape3D.new()
+	sphere.radius = 1.5
+	collision.shape = sphere
+	pickup.add_child(collision)
+	pickup.body_entered.connect(_on_supply_collected.bind(pickup))
+	add_child(pickup)
+	supply_pickups.append(pickup)
+
+
+func _on_supply_collected(body: Node3D, pickup: Area3D) -> void:
+	if body != player or not is_instance_valid(pickup):
+		return
+	var kind: String = str(pickup.get_meta("kind", "ammo"))
+	if kind == "health":
+		health = mini(100, health + 40)
+	else:
+		for i in range(weapon_reserve.size()):
+			weapon_reserve[i] += [45, 12, 75][i]
+	supplies_collected += 1
+	supply_pickups.erase(pickup)
+	pickup.queue_free()
+	_update_combat_hud()
+	_update_hud()
 
 
 func _create_city_details() -> void:
@@ -770,13 +930,13 @@ func _create_building(pos: Vector3, width: float, height: float, depth: float, s
 					height,
 					CITY_BUILDING_SOURCE_DEPTHS[model_index] * scale_factor
 				)
-			shape.shape = box_shape
-			shape.position.y = height * 0.5
-			collision.add_child(shape)
-			building.add_child(collision)
-			add_child(building)
-			buildings.append(building)
-			return
+				shape.shape = box_shape
+				shape.position.y = height * 0.5
+				collision.add_child(shape)
+				building.add_child(collision)
+				add_child(building)
+				buildings.append(building)
+				return
 
 	# Procedural fallback keeps the city playable if an optional model is missing.
 	var palettes := [Color(0.20, 0.29, 0.38), Color(0.38, 0.31, 0.25), Color(0.24, 0.36, 0.36), Color(0.34, 0.34, 0.43)]
