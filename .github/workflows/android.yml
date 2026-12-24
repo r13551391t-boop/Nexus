@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - feature/3d-upgrade-skins
     tags:
       - 'v*'
   pull_request:
@@ -13,7 +12,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 permissions:
