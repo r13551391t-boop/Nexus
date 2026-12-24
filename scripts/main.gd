@@ -1623,7 +1623,7 @@ func _make_car(index: int) -> Node3D:
 			rim.mesh = rim_mesh
 			rim.rotation.z = PI * 0.5
 			rim.position = Vector3(side * 1.18, 0.48, axle)
-			trim.material_override = _material(Color(0.42, 0.52, 0.58), 0.22, 0.82)
+			rim.material_override = _material(Color(0.42, 0.52, 0.58), 0.22, 0.82)
 			car.add_child(rim)
 	# Glass roof, front/rear bumpers, bright LED headlamps and red tail lamps.
 	var windshield := MeshInstance3D.new()
