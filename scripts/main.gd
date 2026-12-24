@@ -504,16 +504,40 @@ func _attach_animated_character(parent: Node3D, model_scale: float, initial_anim
 	var animation_nodes := instance.find_children("*", "AnimationPlayer", true, false)
 	if animation_nodes.size() > 0:
 		var animator := animation_nodes[0] as AnimationPlayer
-		if animator.has_animation(initial_animation):
-			animator.play(initial_animation)
+		var idle_animation := _resolve_character_animation(animator, initial_animation)
+		if not idle_animation.is_empty():
+			animator.play(idle_animation)
+		else:
+			push_warning("NEXUS hero model has no usable idle animation.")
 		return animator
+	push_warning("NEXUS hero model has no AnimationPlayer; character will remain static.")
 	return null
 
 
+func _resolve_character_animation(animator: AnimationPlayer, requested: String) -> String:
+	if animator == null:
+		return ""
+	if animator.has_animation(requested):
+		return requested
+	var keyword := requested.get_slice("_", -1).to_lower()
+	for animation_name in animator.get_animation_list():
+		if animation_name.to_lower().contains(keyword):
+			return animation_name
+	# Some GLB exporters use generic names such as Idle, Walk, or Run.
+	for animation_name in animator.get_animation_list():
+		if animation_name.to_lower().contains("idle"):
+			return animation_name
+	return ""
+
+
 func _set_player_animation(animation_name: String) -> void:
-	if player_animation != null and player_animation.has_animation(animation_name):
-		if player_animation.current_animation != animation_name:
-			player_animation.play(animation_name, 0.18)
+	if player_animation == null:
+		return
+	var resolved := _resolve_character_animation(player_animation, animation_name)
+	if resolved.is_empty() and animation_name.to_lower().contains("run"):
+		resolved = _resolve_character_animation(player_animation, "Man_Walk")
+	if not resolved.is_empty() and player_animation.current_animation != resolved:
+		player_animation.play(resolved, 0.18)
 
 func _create_camera() -> void:
 	camera = Camera3D.new()
