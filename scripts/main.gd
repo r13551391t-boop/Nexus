@@ -1956,9 +1956,9 @@ func _create_traffic_signals() -> void:
 		Vector3(-10.2, 0.0, 10.2), Vector3(10.2, 0.0, 10.2)
 	]
 	for i in range(signal_positions.size()):
-		var signal := Node3D.new()
-		signal.name = "Downtown_TrafficSignal_%02d" % i
-		signal.position = signal_positions[i]
+		var traffic_signal := Node3D.new()
+		traffic_signal.name = "Downtown_TrafficSignal_%02d" % i
+		traffic_signal.position = signal_positions[i]
 		var post := MeshInstance3D.new()
 		var post_mesh := CylinderMesh.new()
 		post_mesh.top_radius = 0.075
@@ -1967,14 +1967,14 @@ func _create_traffic_signals() -> void:
 		post.mesh = post_mesh
 		post.position.y = 2.2
 		post.material_override = _material(Color(0.12, 0.16, 0.20), 0.38, 0.72)
-		signal.add_child(post)
+		traffic_signal.add_child(post)
 		var housing := MeshInstance3D.new()
 		var housing_mesh := BoxMesh.new()
 		housing_mesh.size = Vector3(0.72, 1.72, 0.48)
 		housing.mesh = housing_mesh
 		housing.position = Vector3(0.0, 4.35, 0.0)
 		housing.material_override = _material(Color(0.025, 0.035, 0.045), 0.28, 0.82)
-		signal.add_child(housing)
+		traffic_signal.add_child(housing)
 		var lamp_colors := [
 			Color(1.0, 0.12, 0.08),
 			Color(1.0, 0.68, 0.12),
@@ -1988,8 +1988,8 @@ func _create_traffic_signals() -> void:
 			lamp.mesh = lamp_mesh
 			lamp.position = Vector3(0.0, 4.88 - float(lamp_index) * 0.53, 0.255)
 			lamp.material_override = _glow_material(lamp_colors[lamp_index] if lamp_index == (i % 3) else lamp_colors[lamp_index].darkened(0.72))
-			signal.add_child(lamp)
-		add_child(signal)
+			traffic_signal.add_child(lamp)
+		add_child(traffic_signal)
 
 
 	# A slow, continuous day/night cycle changes the sky, ambient fill and sun tint.
