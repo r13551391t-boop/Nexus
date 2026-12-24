@@ -39,7 +39,11 @@ func _ready() -> void:
 	_setup_input_map()
 	_create_environment()
 	_create_world()
+	_create_city()
+	_create_cars()
+	_create_bots()
 	_create_player()
+	_create_weapon()
 	_create_camera()
 	_create_crystals()
 	_create_hud()
@@ -54,6 +58,8 @@ func _setup_input_map() -> void:
 	_add_key_action("move_back", [KEY_S, KEY_DOWN])
 	_add_key_action("jump", [KEY_SPACE])
 	_add_key_action("sprint", [KEY_SHIFT])
+	_add_key_action("interact", [KEY_E])
+	_add_key_action("fire", [KEY_F])
 
 
 func _add_key_action(action: String, keys: Array) -> void:
@@ -282,6 +288,14 @@ func _process(delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	if player == null or game_finished:
 		return
+	if Input.is_action_just_pressed("interact"):
+		_toggle_vehicle()
+	if driving:
+		_drive_vehicle(delta)
+		_update_bots(delta)
+		return
+	if Input.is_action_just_pressed("fire"):
+		_fire_weapon()
 	if not player.is_on_floor():
 		player.velocity.y -= GRAVITY * delta
 	else:
@@ -309,6 +323,7 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_just_pressed("jump") and player.is_on_floor():
 		player.velocity.y = JUMP_SPEED
 	player.move_and_slide()
+	_update_bots(delta)
 
 
 func _create_crystals() -> void:
@@ -412,6 +427,8 @@ func _create_hud() -> void:
 	_create_button(root, "RIGHT", 0.15, 0.78, "move_right")
 	_create_button(root, "JUMP", 0.86, 0.78, "jump")
 	_create_button(root, "RUN", 0.86, 0.62, "sprint")
+	_create_button(root, "FIRE", 0.86, 0.91, "fire")
+	_create_button(root, "CAR", 0.73, 0.91, "interact")
 	_create_skin_button(root, "SKIN  ◀", 0.5, -118.0, -60.0, -20.0, -5.0)
 	_create_skin_button(root, "SKIN  ▶", 0.5, 60.0, 118.0, -20.0, -5.0)
 
@@ -478,3 +495,292 @@ func _update_hud() -> void:
 		hud.text = "ENERGY CORES: %d / %d" % [collected, TOTAL_CRYSTALS]
 	if mission_label != null and not game_finished:
 		mission_label.text = "MISSION  //  COLLECT EVERY ENERGY CORE"
+
+
+# --- NEXUS CITY COMBAT & VEHICLES UPDATE ---
+# Lightweight stylized city kit designed for mobile GL Compatibility.
+
+var buildings: Array[Node3D] = []
+var bots: Array[CharacterBody3D] = []
+var vehicles: Array[Node3D] = []
+var active_vehicle: Node3D
+var driving := false
+var weapon_cooldown := 0.0
+var ammo := 90
+var health := 100
+var weapon_label: Label
+
+
+func _create_city() -> void:
+	# Main asphalt avenues and a compact downtown block around the spawn area.
+	_create_road(Vector3(0.0, 0.035, 0.0), Vector2(18.0, 190.0))
+	_create_road(Vector3(0.0, 0.04, 0.0), Vector2(190.0, 18.0))
+	for i in range(-4, 5):
+		if i == 0:
+			continue
+		_create_road(Vector3(float(i) * 34.0, 0.035, 0.0), Vector2(10.0, 190.0))
+		_create_road(Vector3(0.0, 0.04, float(i) * 34.0), Vector2(190.0, 10.0))
+	for x in range(-3, 4):
+		for z in range(-3, 4):
+			if abs(x) < 2 and abs(z) < 2:
+				continue
+			var pos := Vector3(float(x) * 34.0 + 15.0, 0.0, float(z) * 34.0 + 15.0)
+			_create_building(pos, rng.randi_range(9, 19), rng.randi_range(12, 34), rng.randi_range(9, 18), rng.randi_range(0, 3))
+
+
+func _create_road(pos: Vector3, size: Vector2) -> void:
+	var road := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(size.x, 0.06, size.y)
+	road.mesh = mesh
+	road.position = pos
+	road.material_override = _material(Color(0.055, 0.075, 0.09), 0.94)
+	add_child(road)
+	# Broken lane markers, kept as few meshes for mobile rendering.
+	if size.x < size.y:
+		for z in range(-8, 9):
+			var dash := MeshInstance3D.new()
+			var dash_mesh := BoxMesh.new()
+			dash_mesh.size = Vector3(0.16, 0.025, 3.0)
+			dash.mesh = dash_mesh
+			dash.position = pos + Vector3(0.0, 0.05, float(z) * 10.0)
+			dash.material_override = _material(Color(0.82, 0.78, 0.55))
+			add_child(dash)
+	else:
+		for x in range(-8, 9):
+			var dash := MeshInstance3D.new()
+			var dash_mesh := BoxMesh.new()
+			dash_mesh.size = Vector3(3.0, 0.025, 0.16)
+			dash.mesh = dash_mesh
+			dash.position = pos + Vector3(float(x) * 10.0, 0.05, 0.0)
+			dash.material_override = _material(Color(0.82, 0.78, 0.55))
+			add_child(dash)
+
+
+func _create_building(pos: Vector3, width: float, height: float, depth: float, style: int) -> void:
+	var building := Node3D.new()
+	building.position = pos
+	building.name = "CityBuilding"
+	var palettes := [Color(0.20, 0.29, 0.38), Color(0.38, 0.31, 0.25), Color(0.24, 0.36, 0.36), Color(0.34, 0.34, 0.43)]
+	var facade := _material(palettes[style], 0.58, 0.18)
+	var body := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(width, height, depth)
+	body.mesh = box
+	body.position.y = height * 0.5
+	body.material_override = facade
+	building.add_child(body)
+	var roof := MeshInstance3D.new()
+	var roof_mesh := BoxMesh.new()
+	roof_mesh.size = Vector3(width + 0.5, 0.35, depth + 0.5)
+	roof.mesh = roof_mesh
+	roof.position.y = height + 0.17
+	roof.material_override = _material(Color(0.07, 0.11, 0.16), 0.4, 0.35)
+	building.add_child(roof)
+	# Repeated luminous window bands give the skyline depth without textures.
+	var window_mat := _glow_material(Color(0.28, 0.72, 0.92))
+	var rows := int(height / 3.2)
+	var columns := int(width / 2.4)
+	for row in range(rows):
+		for col in range(columns):
+			for side in [-1.0, 1.0]:
+				var window := MeshInstance3D.new()
+				var win_mesh := BoxMesh.new()
+				win_mesh.size = Vector3(0.9, 1.25, 0.07)
+				window.mesh = win_mesh
+				window.position = Vector3((float(col) - float(columns - 1) * 0.5) * 2.0, 2.0 + float(row) * 3.0, side * (depth * 0.5 + 0.045))
+				window.material_override = window_mat if rng.randf() > 0.22 else _material(Color(0.055, 0.09, 0.13))
+				building.add_child(window)
+	var collision := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box_shape := BoxShape3D.new()
+	box_shape.size = Vector3(width, height, depth)
+	shape.shape = box_shape
+	shape.position.y = height * 0.5
+	collision.add_child(shape)
+	building.add_child(collision)
+	add_child(building)
+	buildings.append(building)
+
+
+func _create_cars() -> void:
+	var car_positions := [Vector3(5.5, 0.0, 16.0), Vector3(-5.5, 0.0, -17.0), Vector3(17.0, 0.0, 5.5), Vector3(-17.0, 0.0, -5.5)]
+	for i in range(car_positions.size()):
+		var car := _make_car(i)
+		car.position = car_positions[i]
+		car.rotation.y = 0.0 if i < 2 else PI * 0.5
+		add_child(car)
+		vehicles.append(car)
+	active_vehicle = vehicles[0]
+
+
+func _make_car(index: int) -> Node3D:
+	var car := Node3D.new()
+	car.name = "NEXUS_Vehicle_%d" % index
+	var colors := [Color(0.82, 0.12, 0.12), Color(0.06, 0.34, 0.78), Color(0.12, 0.58, 0.42), Color(0.82, 0.58, 0.10)]
+	var paint := _material(colors[index % colors.size()], 0.24, 0.62)
+	var chassis := MeshInstance3D.new()
+	var chassis_mesh := BoxMesh.new()
+	chassis_mesh.size = Vector3(2.0, 0.62, 4.1)
+	chassis.mesh = chassis_mesh
+	chassis.position.y = 0.72
+	chassis.material_override = paint
+	car.add_child(chassis)
+	var cabin := MeshInstance3D.new()
+	var cabin_mesh := BoxMesh.new()
+	cabin_mesh.size = Vector3(1.55, 0.72, 2.0)
+	cabin.mesh = cabin_mesh
+	cabin.position = Vector3(0.0, 1.36, -0.12)
+	cabin.material_override = _material(Color(0.055, 0.16, 0.23), 0.16, 0.35)
+	car.add_child(cabin)
+	for side in [-1.0, 1.0]:
+		for axle in [-1.35, 1.35]:
+			var wheel := MeshInstance3D.new()
+			var wheel_mesh := CylinderMesh.new()
+			wheel_mesh.top_radius = 0.43
+			wheel_mesh.bottom_radius = 0.43
+			wheel_mesh.height = 0.28
+			wheel.mesh = wheel_mesh
+			wheel.rotation.z = PI * 0.5
+			wheel.position = Vector3(side * 1.02, 0.48, axle)
+			wheel.material_override = _material(Color(0.018, 0.022, 0.028), 0.92)
+			car.add_child(wheel)
+	var light_mat := _glow_material(Color(0.55, 0.85, 1.0))
+	for side in [-1.0, 1.0]:
+		var lamp := MeshInstance3D.new()
+		var lamp_mesh := BoxMesh.new()
+		lamp_mesh.size = Vector3(0.42, 0.16, 0.08)
+		lamp.mesh = lamp_mesh
+		lamp.position = Vector3(side * 0.62, 0.82, -2.08)
+		lamp.material_override = light_mat
+		car.add_child(lamp)
+	return car
+
+
+func _create_bots() -> void:
+	for i in range(5):
+		var bot := CharacterBody3D.new()
+		bot.name = "RogueBot_%d" % i
+		bot.position = Vector3(float(i % 3) * 12.0 - 12.0, 1.0, -25.0 - float(i / 3) * 12.0)
+		var capsule := CollisionShape3D.new()
+		var shape := CapsuleShape3D.new()
+		shape.radius = 0.42
+		shape.height = 1.8
+		capsule.shape = shape
+		capsule.position.y = 0.9
+		bot.add_child(capsule)
+		var body := MeshInstance3D.new()
+		var body_mesh := CapsuleMesh.new()
+		body_mesh.radius = 0.42
+		body_mesh.height = 1.8
+		body.mesh = body_mesh
+		body.position.y = 0.9
+		body.material_override = _material(Color(0.62, 0.12, 0.10), 0.34, 0.18)
+		bot.add_child(body)
+		var head := MeshInstance3D.new()
+		var head_mesh := SphereMesh.new()
+		head_mesh.radius = 0.3
+		head.mesh = head_mesh
+		head.position.y = 1.88
+		head.material_override = _material(Color(0.15, 0.18, 0.22))
+		bot.add_child(head)
+		add_child(bot)
+		bots.append(bot)
+
+
+func _create_weapon() -> void:
+	var weapon := MeshInstance3D.new()
+	weapon.name = "PulseRifle"
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.16, 0.18, 0.8)
+	weapon.mesh = mesh
+	weapon.position = Vector3(0.38, 1.38, -0.55)
+	weapon.material_override = _material(Color(0.035, 0.075, 0.10), 0.25, 0.82)
+	player.add_child(weapon)
+	var barrel := MeshInstance3D.new()
+	var barrel_mesh := CylinderMesh.new()
+	barrel_mesh.top_radius = 0.055
+	barrel_mesh.bottom_radius = 0.055
+	barrel_mesh.height = 0.45
+	barrel.mesh = barrel_mesh
+	barrel.rotation.x = PI * 0.5
+	barrel.position = Vector3(0.38, 1.4, -1.0)
+	barrel.material_override = _glow_material(Color(0.0, 0.75, 1.0))
+	player.add_child(barrel)
+
+
+func _fire_weapon() -> void:
+	if driving or weapon_cooldown > 0.0 or ammo <= 0:
+		return
+	weapon_cooldown = 0.22
+	ammo -= 1
+	var origin := camera.global_position
+	var direction := -camera.global_transform.basis.z
+	var query := PhysicsRayQueryParameters3D.create(origin, origin + direction * 65.0)
+	query.exclude = [player.get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if not hit.is_empty():
+		var target: Object = hit.get("collider")
+		if target is CharacterBody3D and bots.has(target):
+			var bot := target as CharacterBody3D
+			bots.erase(bot)
+			bot.queue_free()
+	if weapon_label != null:
+		weapon_label.text = "PULSE RIFLE  //  AMMO %03d" % ammo
+
+
+func _update_bots(delta: float) -> void:
+	if weapon_cooldown > 0.0:
+		weapon_cooldown = maxf(0.0, weapon_cooldown - delta)
+	for bot in bots:
+		if not is_instance_valid(bot):
+			continue
+		var to_player := player.global_position - bot.global_position
+		to_player.y = 0.0
+		if to_player.length() < 28.0 and to_player.length() > 2.2:
+			var direction := to_player.normalized()
+			bot.velocity.x = direction.x * 2.0
+			bot.velocity.z = direction.z * 2.0
+			bot.rotation.y = atan2(-direction.x, -direction.z)
+			if not bot.is_on_floor():
+				bot.velocity.y -= GRAVITY * delta
+			else:
+				bot.velocity.y = 0.0
+			bot.move_and_slide()
+		else:
+			bot.velocity.x = move_toward(bot.velocity.x, 0.0, delta * 2.0)
+			bot.velocity.z = move_toward(bot.velocity.z, 0.0, delta * 2.0)
+
+
+func _toggle_vehicle() -> void:
+	if vehicles.is_empty():
+		return
+	if driving:
+		driving = false
+		player.visible = true
+		player.global_position = active_vehicle.global_position + active_vehicle.global_transform.basis.x * 2.2 + Vector3.UP
+		return
+	var nearest: Node3D
+	var nearest_distance := 999.0
+	for vehicle in vehicles:
+		var distance := player.global_position.distance_to(vehicle.global_position)
+		if distance < nearest_distance:
+			nearest_distance = distance
+			nearest = vehicle
+	if nearest != null and nearest_distance < 5.0:
+		active_vehicle = nearest
+		driving = true
+		player.visible = false
+
+
+func _drive_vehicle(delta: float) -> void:
+	if active_vehicle == null:
+		driving = false
+		return
+	var input_dir := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	if absf(input_dir.x) + absf(input_dir.y) > 0.01:
+		active_vehicle.rotate_y(-input_dir.x * delta * 1.5)
+		var forward := -active_vehicle.global_transform.basis.z
+		active_vehicle.global_position += forward * (-input_dir.y) * delta * 13.0
+	camera.global_position = camera.global_position.lerp(active_vehicle.global_position + Vector3(0.0, 6.0, 10.0), clampf(delta * 4.0, 0.0, 1.0))
+	camera.look_at(active_vehicle.global_position + Vector3(0.0, 1.0, 0.0), Vector3.UP)
