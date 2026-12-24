@@ -271,7 +271,7 @@ func _create_environment() -> void:
 	environment.glow_strength = 0.72
 	environment.glow_bloom = 0.06
 	environment.glow_hdr_threshold = 1.25
-	environment.adjustments_enabled = true
+	environment.adjustment_enabled = true
 	environment.adjustment_brightness = 1.02
 	environment.adjustment_contrast = 1.08
 	environment.adjustment_saturation = 1.12
