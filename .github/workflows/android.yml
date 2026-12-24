@@ -137,7 +137,7 @@ jobs:
           disable-linux-hw-accel: auto
           disable-animations: true
           script: |
-            set -euo pipefail
+            set -eu
             adb logcat -c
             adb install -r build/NEXUS.apk
             adb shell monkey -p com.nexus.game 1
