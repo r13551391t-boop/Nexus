@@ -1742,6 +1742,44 @@ func _create_road(pos: Vector3, size: Vector2) -> void:
 			add_child(dash)
 
 
+func _add_rooftop_architecture(building: Node3D, width: float, height: float, depth: float) -> void:
+	# Lightweight rooftop silhouettes add recognizable detail to both GLB and fallback buildings.
+	var roof_material := _material(Color(0.055, 0.085, 0.12), 0.48, 0.42)
+	var trim_material := _material(Color(0.20, 0.29, 0.36), 0.38, 0.62)
+	for side in [-1.0, 1.0]:
+		var parapet := MeshInstance3D.new()
+		var parapet_mesh := BoxMesh.new()
+		parapet_mesh.size = Vector3(width + 0.24, 0.34, 0.18)
+		parapet.mesh = parapet_mesh
+		parapet.position = Vector3(0.0, height + 0.18, side * depth * 0.5)
+		parapet.material_override = trim_material
+		building.add_child(parapet)
+	for unit in range(2):
+		var hvac := MeshInstance3D.new()
+		var hvac_mesh := BoxMesh.new()
+		hvac_mesh.size = Vector3(minf(width * 0.24, 2.6), 0.72, minf(depth * 0.30, 2.0))
+		hvac.mesh = hvac_mesh
+		hvac.position = Vector3((float(unit) - 0.5) * minf(width * 0.42, 4.0), height + 0.52, 0.0)
+		hvac.material_override = roof_material
+		building.add_child(hvac)
+		var vent := MeshInstance3D.new()
+		var vent_mesh := BoxMesh.new()
+		vent_mesh.size = Vector3(hvac_mesh.size.x * 0.72, 0.06, hvac_mesh.size.z * 0.72)
+		vent.mesh = vent_mesh
+		vent.position = hvac.position + Vector3(0.0, 0.39, 0.0)
+		vent.material_override = trim_material
+		building.add_child(vent)
+	var antenna := MeshInstance3D.new()
+	var antenna_mesh := CylinderMesh.new()
+	antenna_mesh.top_radius = 0.025
+	antenna_mesh.bottom_radius = 0.045
+	antenna_mesh.height = 1.8
+	antenna.mesh = antenna_mesh
+	antenna.position = Vector3(width * 0.28, height + 1.0, depth * 0.24)
+	antenna.material_override = trim_material
+	building.add_child(antenna)
+
+
 func _create_building(pos: Vector3, width: float, height: float, depth: float, style: int) -> void:
 	var building := Node3D.new()
 	building.position = pos
@@ -1768,6 +1806,7 @@ func _create_building(pos: Vector3, width: float, height: float, depth: float, s
 				shape.position.y = height * 0.5
 				collision.add_child(shape)
 				building.add_child(collision)
+				_add_rooftop_architecture(building, CITY_BUILDING_SOURCE_WIDTHS[model_index] * scale_factor, height, CITY_BUILDING_SOURCE_DEPTHS[model_index] * scale_factor)
 				add_child(building)
 				buildings.append(building)
 				return
@@ -1829,6 +1868,7 @@ func _create_building(pos: Vector3, width: float, height: float, depth: float, s
 		rooftop_unit.position = Vector3((float(unit) - 0.5) * minf(width * 0.45, 2.4), height + 0.52, 0.0)
 		rooftop_unit.material_override = _material(Color(0.12, 0.17, 0.21), 0.72)
 		building.add_child(rooftop_unit)
+	_add_rooftop_architecture(building, width, height, depth)
 	var collision := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	var box_shape := BoxShape3D.new()
