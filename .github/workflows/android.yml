@@ -146,10 +146,7 @@ jobs:
             adb shell screencap -p /sdcard/nexus-screen.png
             adb pull /sdcard/nexus-screen.png build/nexus-emulator-screen.png
             grep -q "NEXUS_STARTUP_COMPLETE" build/android-logcat.txt
-            if grep -E "SCRIPT ERROR|Parse Error|FATAL EXCEPTION|Fatal signal" build/android-logcat.txt; then
-              echo "Android runtime reported a fatal or script error."
-              exit 1
-            fi
+            ! grep -E "SCRIPT ERROR|Parse Error|FATAL EXCEPTION|Fatal signal" build/android-logcat.txt
 
       - name: Upload Android emulator diagnostics
         uses: actions/upload-artifact@v4
