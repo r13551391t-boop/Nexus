@@ -40,7 +40,6 @@ var camera_yaw := 0.0
 var camera_pitch := 0.48
 var camera_look_sensitivity := 0.006
 var crosshair_label: Label
-var shot_feedback_timer := 0.0
 var hit_flash_timer := 0.0
 const HERO_MODEL_PATH := "res://assets/characters/male_casual.glb"
 const SPORT_CAR_PATHS := [
@@ -345,12 +344,11 @@ func _process(delta: float) -> void:
 		return
 	var follow_target := active_vehicle if driving and active_vehicle != null else player
 	var camera_distance := 10.5 if not driving else 14.0
-	var horizontal_offset := Vector3(sin(camera_yaw) * camera_distance, 0.0, cos(camera_yaw) * camera_distance)
-	var target_position := follow_target.global_position + horizontal_offset + Vector3(0.0, 6.5, 0.0)
+	var horizontal_distance := cos(camera_pitch) * camera_distance
+	var camera_offset := Vector3(sin(camera_yaw) * horizontal_distance, sin(camera_pitch) * camera_distance + 1.5, cos(camera_yaw) * horizontal_distance)
+	var target_position := follow_target.global_position + camera_offset
 	camera.global_position = camera.global_position.lerp(target_position, clampf(delta * 5.5, 0.0, 1.0))
 	camera.look_at(follow_target.global_position + Vector3(0.0, 1.2, 0.0), Vector3.UP)
-	if shot_feedback_timer > 0.0:
-		shot_feedback_timer = maxf(0.0, shot_feedback_timer - delta)
 	if hit_flash_timer > 0.0:
 		hit_flash_timer = maxf(0.0, hit_flash_timer - delta)
 		if crosshair_label != null:
@@ -370,7 +368,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventScreenDrag:
 		var drag := event as InputEventScreenDrag
 		var viewport_size := get_viewport().get_visible_rect().size
-		if drag.position.x > viewport_size.x * 0.38 and drag.position.y < viewport_size.y * 0.78:
+		if drag.position.x > viewport_size.x * 0.38 and drag.position.y < viewport_size.y * 0.78 and not (drag.position.x > viewport_size.x * 0.62 and drag.position.y < viewport_size.y * 0.24):
 			camera_yaw -= drag.relative.x * camera_look_sensitivity
 			camera_pitch = clampf(camera_pitch + drag.relative.y * 0.0025, 0.20, 0.78)
 	elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
@@ -1174,9 +1172,9 @@ func _spawn_shot_tracer(start: Vector3, finish: Vector3) -> void:
 	beam.size = Vector3(0.035, 0.035, distance)
 	tracer.mesh = beam
 	tracer.material_override = _glow_material(Color(0.22, 0.82, 1.0))
+	add_child(tracer)
 	tracer.global_position = (start + finish) * 0.5
 	tracer.look_at(finish, Vector3.UP)
-	add_child(tracer)
 	get_tree().create_timer(0.075).timeout.connect(tracer.queue_free)
 
 func _damage_bot(bot: CharacterBody3D, amount: int) -> void:
