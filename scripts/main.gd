@@ -94,7 +94,8 @@ func _create_startup_diagnostic() -> void:
 	add_child(layer)
 	startup_overlay = Label.new()
 	startup_overlay.position = Vector2(18.0, 18.0)
-	startup_overlay.size = Vector2(620.0, 130.0)
+	startup_overlay.size = Vector2(900.0, 150.0)
+	startup_overlay.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	startup_overlay.add_theme_font_size_override("font_size", 22)
 	startup_overlay.add_theme_color_override("font_color", Color(1.0, 0.82, 0.32))
 	startup_overlay.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 1.0))
@@ -170,7 +171,7 @@ func _ready() -> void:
 	startup_elapsed = 0.0
 	print("NEXUS_STARTUP_COMPLETE")
 	if startup_overlay != null:
-		startup_overlay.text = "NEXUS DIAGNOSTIC // STARTUP COMPLETE\\n3D scene initialized. Report whether this text appears."
+		startup_overlay.text = "NEXUS DIAGNOSTIC // STARTUP COMPLETE\\n3D scene initialized. If you can read this, the game script and 2D display are running; report whether the 3D world is visible behind it."
 		startup_overlay.visible = true
 
 
@@ -443,8 +444,6 @@ func _process(delta: float) -> void:
 	if not startup_complete and startup_elapsed >= 2.0 and startup_overlay != null:
 		startup_overlay.visible = true
 		startup_overlay.text = "NEXUS STARTUP CHECK\\nLast completed step: " + startup_stage + "\\nIf this remains visible, startup stopped here."
-	elif startup_complete and startup_elapsed >= 4.0 and startup_overlay != null:
-		startup_overlay.visible = false
 	if player == null or camera == null:
 		return
 	var follow_target := active_vehicle if driving and active_vehicle != null else player
