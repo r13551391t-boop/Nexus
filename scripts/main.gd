@@ -1853,8 +1853,11 @@ func _create_cars() -> void:
 
 func _make_car(index: int) -> Node3D:
 	var car := Node3D.new()
-	car.name = "NEXUS_Vehicle_%d" % index
-	var model_path: String = SPORT_CAR_PATHS[index % SPORT_CAR_PATHS.size()]
+	var vehicle_classes := ["SUPERCAR", "SPORT_COUPE", "SEDAN", "SUV"]
+	var vehicle_class: String = vehicle_classes[posmod(index, vehicle_classes.size())]
+	car.name = "NEXUS_%s_%d" % [vehicle_class, index]
+	car.set_meta("vehicle_class", vehicle_class)
+	var model_path: String = SPORT_CAR_PATHS[posmod(index, SPORT_CAR_PATHS.size())]
 	if ResourceLoader.exists(model_path):
 		var packed := load(model_path) as PackedScene
 		if packed != null:
@@ -2053,6 +2056,31 @@ func _create_police_car() -> void:
 	badge.position = Vector3(0.0, 1.05, -2.10)
 	badge.material_override = _material(Color(0.78, 0.82, 0.88), 0.28, 0.72)
 	police_car.add_child(badge)
+	# High-contrast pursuit livery, kept as lightweight meshes for mobile.
+	var police_white := _material(Color(0.88, 0.93, 0.97), 0.32, 0.55)
+	var police_navy := _material(Color(0.018, 0.075, 0.16), 0.28, 0.62)
+	for side in [-1.0, 1.0]:
+		var door_stripe := MeshInstance3D.new()
+		var stripe_mesh := BoxMesh.new()
+		stripe_mesh.size = Vector3(0.045, 0.25, 1.55)
+		door_stripe.mesh = stripe_mesh
+		door_stripe.position = Vector3(side * 1.005, 0.91, 0.10)
+		door_stripe.material_override = police_navy
+		police_car.add_child(door_stripe)
+		var door_panel := MeshInstance3D.new()
+		var panel_mesh := BoxMesh.new()
+		panel_mesh.size = Vector3(0.055, 0.34, 0.72)
+		door_panel.mesh = panel_mesh
+		door_panel.position = Vector3(side * 1.018, 0.94, 0.10)
+		door_panel.material_override = police_white
+		police_car.add_child(door_panel)
+	var hood_marking := MeshInstance3D.new()
+	var hood_mesh := BoxMesh.new()
+	hood_mesh.size = Vector3(0.48, 0.025, 0.92)
+	hood_marking.mesh = hood_mesh
+	hood_marking.position = Vector3(0.0, 1.045, -1.38)
+	hood_marking.material_override = police_navy
+	police_car.add_child(hood_marking)
 	police_car.visible = false
 	add_child(police_car)
 
