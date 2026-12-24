@@ -6,3 +6,17 @@ Source pack: https://quaternius.com/packs/animatedmen.html
 Converted GLB distribution: https://huggingface.co/datasets/codepawl/quaternius-glb
 License: CC0 1.0 Universal (public domain dedication)
 The model is downloaded during the Android build; it is not committed as a binary.
+
+Vehicle models: SportsCar, SportsCar2, NormalCar1 and SUV
+Creator: Quaternius
+Source pack: https://quaternius.com/packs/cars.html
+Converted GLB distribution: https://huggingface.co/datasets/codepawl/quaternius-glb
+License: CC0 1.0 Universal (public domain dedication)
+
+City building models: Building2 Large, Building3 Big, Building3 Small, Building4, House1 and House2
+Creator: Quaternius
+Source pack: https://quaternius.com/packs/buildings.html
+Converted GLB distribution: https://huggingface.co/datasets/codepawl/quaternius-glb
+License: CC0 1.0 Universal (public domain dedication)
+
+Vehicle and building GLB files are downloaded during the Android build and are not committed as binaries.
