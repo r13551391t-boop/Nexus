@@ -1,0 +1,8 @@
+NEXUS third-party asset credits
+
+Character model: Male Casual, Animated Men Pack
+Creator: Quaternius
+Source pack: https://quaternius.com/packs/animatedmen.html
+Converted GLB distribution: https://huggingface.co/datasets/codepawl/quaternius-glb
+License: CC0 1.0 Universal (public domain dedication)
+The model is downloaded during the Android build; it is not committed as a binary.
