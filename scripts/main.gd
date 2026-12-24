@@ -79,6 +79,10 @@ func _setup_input_map() -> void:
 	_add_key_action("sprint", [KEY_SHIFT])
 	_add_key_action("interact", [KEY_E])
 	_add_key_action("fire", [KEY_F])
+	_add_key_action("reload", [KEY_R])
+	_add_key_action("weapon_1", [KEY_1])
+	_add_key_action("weapon_2", [KEY_2])
+	_add_key_action("weapon_3", [KEY_3])
 
 
 func _add_key_action(action: String, keys: Array) -> void:
@@ -347,6 +351,14 @@ func _physics_process(delta: float) -> void:
 		_drive_vehicle(delta)
 		_update_bots(delta)
 		return
+	if Input.is_action_just_pressed("weapon_1"):
+		_select_weapon(0)
+	if Input.is_action_just_pressed("weapon_2"):
+		_select_weapon(1)
+	if Input.is_action_just_pressed("weapon_3"):
+		_select_weapon(2)
+	if Input.is_action_just_pressed("reload"):
+		_reload_weapon()
 	if Input.is_action_just_pressed("fire"):
 		_fire_weapon()
 	if not player.is_on_floor():
@@ -484,6 +496,8 @@ func _create_hud() -> void:
 	_create_button(root, "RUN", 0.86, 0.62, "sprint")
 	_create_button(root, "FIRE", 0.86, 0.91, "fire")
 	_create_button(root, "CAR", 0.73, 0.91, "interact")
+	_create_skin_button(root, "WEAPON", 0.70, -46.0, 46.0, -130.0, -82.0)
+	_create_skin_button(root, "RELOAD", 0.86, -46.0, 46.0, -130.0, -82.0)
 	weapon_label = Label.new()
 	weapon_label.anchor_left = 1.0
 	weapon_label.anchor_right = 1.0
@@ -492,10 +506,21 @@ func _create_hud() -> void:
 	weapon_label.offset_top = 18.0
 	weapon_label.offset_bottom = 45.0
 	weapon_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	weapon_label.text = "PULSE RIFLE  //  AMMO %03d" % ammo
+	weapon_label.text = "ASSAULT RIFLE  //  AMMO %02d" % weapon_ammo[0]
 	weapon_label.add_theme_font_size_override("font_size", 15)
 	weapon_label.add_theme_color_override("font_color", Color(0.5, 0.9, 1.0))
 	root.add_child(weapon_label)
+	health_label = Label.new()
+	health_label.anchor_left = 1.0
+	health_label.anchor_right = 1.0
+	health_label.offset_left = -260.0
+	health_label.offset_right = -20.0
+	health_label.offset_top = 48.0
+	health_label.offset_bottom = 74.0
+	health_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	health_label.add_theme_font_size_override("font_size", 16)
+	health_label.add_theme_color_override("font_color", Color(1.0, 0.42, 0.36))
+	root.add_child(health_label)
 	_create_skin_button(root, "SKIN  ◀", 0.5, -118.0, -60.0, -20.0, -5.0)
 	_create_skin_button(root, "SKIN  ▶", 0.5, 60.0, 118.0, -20.0, -5.0)
 
@@ -530,7 +555,12 @@ func _create_skin_button(root: Control, label_text: String, anchor_x: float, lef
 	button.custom_minimum_size = Vector2(58.0, 42.0)
 	button.focus_mode = Control.FOCUS_NONE
 	button.add_theme_font_size_override("font_size", 12)
-	button.pressed.connect(_change_skin.bind(-1 if label_text.contains("◀") else 1))
+	if label_text == "WEAPON":
+		button.pressed.connect(_cycle_weapon)
+	elif label_text == "RELOAD":
+		button.pressed.connect(_reload_weapon)
+	else:
+		button.pressed.connect(_change_skin.bind(-1 if label_text.contains("◀") else 1))
 	root.add_child(button)
 
 
@@ -573,9 +603,15 @@ var vehicles: Array[Node3D] = []
 var active_vehicle: Node3D
 var driving := false
 var weapon_cooldown := 0.0
-var ammo := 90
-var health := 100
+var player_damage_cooldown := 0.0
+var selected_weapon := 0
+var weapon_ammo: Array[int] = [30, 8, 60]
+var weapon_reserve: Array[int] = [150, 40, 240]
+var weapon_names := ["ASSAULT RIFLE", "PUMP SHOTGUN", "SMG"]
+var weapon_damage: Array[int] = [34, 75, 14]
+var weapon_fire_delay: Array[float] = [0.16, 0.72, 0.075]
 var weapon_label: Label
+var health_label: Label
 
 
 func _create_city() -> void:
@@ -821,6 +857,8 @@ func _create_bots() -> void:
 	for i in range(5):
 		var bot := CharacterBody3D.new()
 		bot.name = "RogueBot_%d" % i
+		bot.set_meta("health", 100)
+		bot.set_meta("attack_timer", 0.8 + float(i) * 0.18)
 		bot.position = Vector3(float(i % 3) * 12.0 - 12.0, 1.0, -25.0 - float(i / 3) * 12.0)
 		var capsule := CollisionShape3D.new()
 		var shape := CapsuleShape3D.new()
@@ -833,6 +871,7 @@ func _create_bots() -> void:
 		var body_mesh := CapsuleMesh.new()
 		body_mesh.radius = 0.42
 		body_mesh.height = 1.8
+		body.name = "BodyMesh"
 		body.mesh = body_mesh
 		body.position.y = 0.9
 		body.material_override = _material(Color(0.62, 0.12, 0.10), 0.34, 0.18)
@@ -876,10 +915,13 @@ func _create_weapon() -> void:
 
 
 func _fire_weapon() -> void:
-	if driving or weapon_cooldown > 0.0 or ammo <= 0:
+	if driving or weapon_cooldown > 0.0:
 		return
-	weapon_cooldown = 0.22
-	ammo -= 1
+	if weapon_ammo[selected_weapon] <= 0:
+		_reload_weapon()
+		return
+	weapon_cooldown = weapon_fire_delay[selected_weapon]
+	weapon_ammo[selected_weapon] -= 1
 	var origin := camera.global_position
 	var direction := -camera.global_transform.basis.z
 	var query := PhysicsRayQueryParameters3D.create(origin, origin + direction * 65.0)
@@ -888,17 +930,71 @@ func _fire_weapon() -> void:
 	if not hit.is_empty():
 		var target: Object = hit.get("collider")
 		if target is CharacterBody3D and bots.has(target):
-			var bot := target as CharacterBody3D
-			bots.erase(bot)
-			_play_bot_animation(bot, "Man_Death")
-			get_tree().create_timer(0.9).timeout.connect(bot.queue_free)
-	if weapon_label != null:
-		weapon_label.text = "PULSE RIFLE  //  AMMO %03d" % ammo
+			_damage_bot(target as CharacterBody3D, weapon_damage[selected_weapon])
+	_update_combat_hud()
 
+
+func _damage_bot(bot: CharacterBody3D, amount: int) -> void:
+	var remaining: int = int(bot.get_meta("health", 100)) - amount
+	bot.set_meta("health", remaining)
+	if remaining <= 0:
+		bots.erase(bot)
+		_play_bot_animation(bot, "Man_Death")
+		get_tree().create_timer(0.9).timeout.connect(bot.queue_free)
+	else:
+		# Brief red flash communicates a confirmed hit without costly particle effects.
+		bot.set_meta("hit_flash", 0.12)
+		for child in bot.get_children():
+			if child is MeshInstance3D and child.name == "BodyMesh":
+				child.material_override = _glow_material(Color(1.0, 0.12, 0.08))
+
+
+func _select_weapon(index: int) -> void:
+	selected_weapon = clampi(index, 0, weapon_names.size() - 1)
+	_update_combat_hud()
+
+
+func _cycle_weapon() -> void:
+	_select_weapon((selected_weapon + 1) % weapon_names.size())
+
+
+func _reload_weapon() -> void:
+	var capacity: Array[int] = [30, 8, 60]
+	var needed: int = capacity[selected_weapon] - weapon_ammo[selected_weapon]
+	var loaded: int = mini(needed, weapon_reserve[selected_weapon])
+	if loaded <= 0:
+		_update_combat_hud()
+		return
+	weapon_ammo[selected_weapon] += loaded
+	weapon_reserve[selected_weapon] -= loaded
+	_update_combat_hud()
+
+
+func _damage_player(amount: int) -> void:
+	if player_damage_cooldown > 0.0 or game_finished:
+		return
+	player_damage_cooldown = 0.55
+	health = maxi(0, health - amount)
+	if health <= 0:
+		health = 100
+		player.global_position = Vector3(0.0, 1.0, 0.0)
+		for bot in bots:
+			if is_instance_valid(bot):
+				bot.global_position += Vector3(0.0, 0.0, -8.0)
+	_update_combat_hud()
+
+
+func _update_combat_hud() -> void:
+	if weapon_label != null:
+		weapon_label.text = "%s  %02d / %03d" % [weapon_names[selected_weapon], weapon_ammo[selected_weapon], weapon_reserve[selected_weapon]]
+	if health_label != null:
+		health_label.text = "HEALTH  %03d / 100" % health
 
 func _update_bots(delta: float) -> void:
 	if weapon_cooldown > 0.0:
 		weapon_cooldown = maxf(0.0, weapon_cooldown - delta)
+	if player_damage_cooldown > 0.0:
+		player_damage_cooldown = maxf(0.0, player_damage_cooldown - delta)
 	for bot in bots:
 		if not is_instance_valid(bot):
 			continue
@@ -915,6 +1011,15 @@ func _update_bots(delta: float) -> void:
 			else:
 				bot.velocity.y = 0.0
 			bot.move_and_slide()
+		elif to_player.length() <= 2.2:
+			_play_bot_animation(bot, "Man_Idle")
+			bot.velocity.x = 0.0
+			bot.velocity.z = 0.0
+			var attack_timer: float = float(bot.get_meta("attack_timer", 0.0)) - delta
+			if attack_timer <= 0.0:
+				_damage_player(8)
+				attack_timer = 1.1
+			bot.set_meta("attack_timer", attack_timer)
 		else:
 			_play_bot_animation(bot, "Man_Idle")
 			bot.velocity.x = move_toward(bot.velocity.x, 0.0, delta * 2.0)
