@@ -93,6 +93,15 @@ var day_cycle_enabled := true
 var pedestrians: Array[Node3D] = []
 var ambient_traffic: Array[Node3D] = []
 var pedestrian_rethink := 0.0
+var wanted_level := 0
+var wanted_decay_timer := 0.0
+var crime_cooldown := 0.0
+var police_car: Node3D
+var police_damage_timer := 0.0
+var police_siren_timer := 0.0
+var wanted_label: Label
+var police_red_lamp: MeshInstance3D
+var police_blue_lamp: MeshInstance3D
 
 
 func _create_startup_diagnostic() -> void:
@@ -488,6 +497,7 @@ func _process(delta: float) -> void:
 			pickup.rotate_y(delta * 1.8)
 	_update_pedestrians(delta)
 	_update_ambient_traffic(delta)
+	_update_police_response(delta)
 
 
 
@@ -645,6 +655,18 @@ func _create_hud() -> void:
 	mission_label.add_theme_color_override("font_color", Color(0.55, 0.95, 1.0))
 	root.add_child(mission_label)
 	mission_label.text = "STORY 01 // RECOVER ENERGY CORES  %02d/%02d" % [collected, TOTAL_CRYSTALS]
+	wanted_label = Label.new()
+	wanted_label.anchor_left = 1.0
+	wanted_label.anchor_right = 1.0
+	wanted_label.offset_left = -210.0
+	wanted_label.offset_right = -22.0
+	wanted_label.offset_top = 54.0
+	wanted_label.offset_bottom = 84.0
+	wanted_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	wanted_label.add_theme_font_size_override("font_size", 22)
+	wanted_label.add_theme_color_override("font_color", Color(1.0, 0.78, 0.28))
+	wanted_label.text = "WANTED  ☆☆☆☆☆"
+	root.add_child(wanted_label)
 	minimap = NEXUSMiniMap.new()
 	minimap.position = Vector2(18.0, 118.0)
 	minimap.size = Vector2(140.0, 140.0)
@@ -1667,6 +1689,86 @@ func _make_car(index: int) -> Node3D:
 	car.add_child(rear_bumper)
 	return car
 
+
+func _update_wanted_hud() -> void:
+	if wanted_label == null:
+		return
+	var stars := "★".repeat(wanted_level) + "☆".repeat(5 - wanted_level)
+	wanted_label.text = "WANTED  " + stars
+	wanted_label.add_theme_color_override("font_color", Color(1.0, 0.28, 0.18) if wanted_level >= 3 else Color(1.0, 0.78, 0.28))
+
+
+func _create_police_car() -> void:
+	police_car = _make_car(1)
+	police_car.name = "NEXUS_POLICE_PURSUIT"
+	police_car.scale = Vector3.ONE * 1.02
+	var lightbar := Node3D.new()
+	lightbar.name = "PoliceLightbar"
+	lightbar.position = Vector3(0.0, 1.92, -0.12)
+	police_car.add_child(lightbar)
+	var red_mesh := BoxMesh.new()
+	red_mesh.size = Vector3(0.48, 0.16, 0.30)
+	police_red_lamp = MeshInstance3D.new()
+	police_red_lamp.mesh = red_mesh
+	police_red_lamp.position.x = -0.30
+	police_red_lamp.material_override = _glow_material(Color(1.0, 0.035, 0.025))
+	lightbar.add_child(police_red_lamp)
+	var blue_mesh := BoxMesh.new()
+	blue_mesh.size = Vector3(0.48, 0.16, 0.30)
+	police_blue_lamp = MeshInstance3D.new()
+	police_blue_lamp.mesh = blue_mesh
+	police_blue_lamp.position.x = 0.30
+	police_blue_lamp.material_override = _glow_material(Color(0.025, 0.22, 1.0))
+	lightbar.add_child(police_blue_lamp)
+	var badge := MeshInstance3D.new()
+	var badge_mesh := BoxMesh.new()
+	badge_mesh.size = Vector3(0.62, 0.30, 0.06)
+	badge.mesh = badge_mesh
+	badge.position = Vector3(0.0, 1.05, -2.10)
+	badge.material_override = _material(Color(0.78, 0.82, 0.88), 0.28, 0.72)
+	police_car.add_child(badge)
+	police_car.visible = false
+	add_child(police_car)
+
+
+func _update_police_response(delta: float) -> void:
+	if crime_cooldown > 0.0:
+		crime_cooldown = maxf(0.0, crime_cooldown - delta)
+	if wanted_level > 0:
+		wanted_decay_timer -= delta
+		if wanted_decay_timer <= 0.0:
+			wanted_level = maxi(0, wanted_level - 1)
+			wanted_decay_timer = 15.0
+			_update_wanted_hud()
+		if police_car == null or not is_instance_valid(police_car):
+			_create_police_car()
+		police_car.visible = true
+		var target: Node3D = active_vehicle if driving and active_vehicle != null else player
+		var to_target := target.global_position - police_car.global_position
+		to_target.y = 0.0
+		var distance := to_target.length()
+		if distance > 0.1:
+			var speed := 7.5 + float(wanted_level) * 1.1
+			police_car.global_position += to_target.normalized() * minf(distance, speed * delta)
+			police_car.global_position.y = 0.0
+			police_car.look_at(Vector3(target.global_position.x, police_car.global_position.y, target.global_position.z), Vector3.UP)
+		police_siren_timer += delta
+		var flash_red := fposmod(police_siren_timer, 0.42) < 0.21
+		if police_red_lamp != null:
+			police_red_lamp.visible = flash_red
+		if police_blue_lamp != null:
+			police_blue_lamp.visible = not flash_red
+		if distance < 3.6:
+			police_damage_timer -= delta
+			if police_damage_timer <= 0.0:
+				_damage_player(7 + wanted_level)
+				police_damage_timer = 1.25
+	else:
+		if police_car != null and is_instance_valid(police_car):
+			police_car.visible = false
+		police_damage_timer = 0.0
+
+
 func _create_bots() -> void:
 	for i in range(5):
 		var bot := CharacterBody3D.new()
@@ -1728,7 +1830,7 @@ func _create_weapon() -> void:
 	player.add_child(barrel)
 
 
-func _fire_weapon() -> void:
+	func _fire_weapon() -> void:
 	if driving or weapon_cooldown > 0.0:
 		return
 	if weapon_ammo[selected_weapon] <= 0:
@@ -1736,6 +1838,11 @@ func _fire_weapon() -> void:
 		return
 	weapon_cooldown = weapon_fire_delay[selected_weapon]
 	weapon_ammo[selected_weapon] -= 1
+	if crime_cooldown <= 0.0:
+		wanted_level = mini(5, wanted_level + 1)
+		wanted_decay_timer = 18.0
+		crime_cooldown = 3.5
+		_update_wanted_hud()
 	var origin := camera.global_position
 	var direction := -camera.global_transform.basis.z
 	var query := PhysicsRayQueryParameters3D.create(origin, origin + direction * 65.0)
