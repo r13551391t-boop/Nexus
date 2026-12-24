@@ -1222,8 +1222,8 @@ func _create_city_details() -> void:
 	for side in [-1.0, 1.0]:
 		for step in range(-3, 4):
 			var pole := Node3D.new()
-			var px := side * 11.4 if step % 2 == 0 else float(step) * 34.0
-			var pz := float(step) * 30.0 if step % 2 == 0 else side * 11.4
+			var px: float = side * 11.4 if step % 2 == 0 else float(step) * 34.0
+			var pz: float = float(step) * 30.0 if step % 2 == 0 else side * 11.4
 			pole.position = Vector3(px, 0.0, pz)
 			var stem := MeshInstance3D.new()
 			var stem_mesh := CylinderMesh.new()
