@@ -85,6 +85,10 @@ var startup_complete := false
 var startup_elapsed := 0.0
 var startup_stage := "Starting script"
 var startup_overlay: Label
+var city_environment: Environment
+var city_sun: DirectionalLight3D
+var day_clock := 0.28
+var day_cycle_enabled := true
 
 
 func _create_startup_diagnostic() -> void:
@@ -224,6 +228,7 @@ func _glow_material(color: Color) -> StandardMaterial3D:
 func _create_environment() -> void:
 	var world_environment := WorldEnvironment.new()
 	var environment := Environment.new()
+	city_environment = environment
 	environment.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
 	var sky_mat := ProceduralSkyMaterial.new()
@@ -244,10 +249,12 @@ func _create_environment() -> void:
 	add_child(world_environment)
 
 	var sun := DirectionalLight3D.new()
+	city_sun = sun
 	sun.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
 	sun.light_energy = 1.35
 	sun.shadow_enabled = not OS.has_feature("mobile")
 	add_child(sun)
+	_update_day_night(0.0)
 
 
 func _create_world() -> void:
@@ -444,6 +451,7 @@ func _process(delta: float) -> void:
 	if not startup_complete and startup_elapsed >= 2.0 and startup_overlay != null:
 		startup_overlay.visible = true
 		startup_overlay.text = "NEXUS STARTUP CHECK\\nLast completed step: " + startup_stage + "\\nIf this remains visible, startup stopped here."
+	_update_day_night(delta)
 	if player == null or camera == null:
 		return
 	var follow_target := active_vehicle if driving and active_vehicle != null else player
@@ -1273,7 +1281,39 @@ func _create_city_details() -> void:
 		add_child(shrub)
 
 
+	# A slow, continuous day/night cycle changes the sky, ambient fill and sun tint.
+func _update_day_night(delta: float) -> void:
+	if day_cycle_enabled:
+		day_clock = fposmod(day_clock + delta / 420.0, 1.0)
+	var sun_angle := day_clock * TAU - PI * 0.5
+	var daylight := clampf(sin(sun_angle) * 0.82 + 0.28, 0.08, 1.0)
+	if city_sun != null:
+		city_sun.rotation_degrees = Vector3(-rad_to_deg(sun_angle), -32.0, 0.0)
+		city_sun.light_energy = lerpf(0.12, 1.45, daylight)
+		city_sun.light_color = Color(1.0, 0.72, 0.52).lerp(Color(1.0, 0.96, 0.86), daylight)
+	if city_environment != null:
+		city_environment.ambient_light_color = Color(0.055, 0.09, 0.18).lerp(Color(0.56, 0.68, 0.82), daylight)
+		city_environment.ambient_light_energy = lerpf(0.28, 0.82, daylight)
+
+
 func _create_road(pos: Vector3, size: Vector2) -> void:
+	# Raised sidewalks and concrete curbs give every avenue a readable street profile.
+	var horizontal := size.x > size.y
+	for side in [-1.0, 1.0]:
+		var sidewalk := MeshInstance3D.new()
+		var sidewalk_mesh := BoxMesh.new()
+		sidewalk_mesh.size = Vector3(size.x + (5.2 if horizontal else 0.0), 0.16, 2.6) if horizontal else Vector3(2.6, 0.16, size.y + 5.2)
+		sidewalk.mesh = sidewalk_mesh
+		sidewalk.position = pos + (Vector3(0.0, 0.02, side * (size.y * 0.5 + 1.3)) if horizontal else Vector3(side * (size.x * 0.5 + 1.3), 0.02, 0.0))
+		sidewalk.material_override = _material(Color(0.30, 0.34, 0.36), 0.96)
+		add_child(sidewalk)
+		var curb := MeshInstance3D.new()
+		var curb_mesh := BoxMesh.new()
+		curb_mesh.size = Vector3(size.x + (0.35 if horizontal else 0.0), 0.28, 0.22) if horizontal else Vector3(0.22, 0.28, size.y + 0.35)
+		curb.mesh = curb_mesh
+		curb.position = pos + (Vector3(0.0, 0.12, side * (size.y * 0.5 + 0.08)) if horizontal else Vector3(side * (size.x * 0.5 + 0.08), 0.12, 0.0))
+		curb.material_override = _material(Color(0.52, 0.56, 0.57), 0.9)
+		add_child(curb)
 	var road := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(size.x, 0.06, size.y)
