@@ -1360,6 +1360,89 @@ func _create_city_details() -> void:
 		add_child(shrub)
 
 
+	# Bus shelters, route pylons and litter bins make the outer avenues feel lived-in.
+	_create_bus_stop(Vector3(13.2, 0.0, 45.0), 0.0, "NORTH LOOP")
+	_create_bus_stop(Vector3(-45.0, 0.0, -13.2), PI * 0.5, "DOWNTOWN")
+	_create_bus_stop(Vector3(45.0, 0.0, 81.0), 0.0, "MARKET ST")
+	_create_bus_stop(Vector3(-81.0, 0.0, 45.0), PI * 0.5, "HOSPITAL")
+
+
+func _create_bus_stop(pos: Vector3, facing: float, route_name: String) -> void:
+	var stop := Node3D.new()
+	stop.name = "BusStop_" + route_name.replace(" ", "_")
+	stop.position = pos
+	stop.rotation.y = facing
+
+	var frame_material := _material(Color(0.075, 0.12, 0.16), 0.38, 0.7)
+	var glass_material := _material(Color(0.12, 0.42, 0.52, 0.42), 0.12, 0.15)
+	glass_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var roof := MeshInstance3D.new()
+	var roof_mesh := BoxMesh.new()
+	roof_mesh.size = Vector3(4.8, 0.18, 2.0)
+	roof.mesh = roof_mesh
+	roof.position = Vector3(0.0, 2.75, 0.0)
+	roof.material_override = frame_material
+	stop.add_child(roof)
+
+	for x in [-2.25, 2.25]:
+		for z in [-0.82, 0.82]:
+			var support := MeshInstance3D.new()
+			var support_mesh := BoxMesh.new()
+			support_mesh.size = Vector3(0.12, 2.7, 0.12)
+			support.mesh = support_mesh
+			support.position = Vector3(x, 1.35, z)
+			support.material_override = frame_material
+			stop.add_child(support)
+
+	for x in [-2.18, 2.18]:
+		var panel := MeshInstance3D.new()
+		var panel_mesh := BoxMesh.new()
+		panel_mesh.size = Vector3(0.045, 2.35, 1.55)
+		panel.mesh = panel_mesh
+		panel.position = Vector3(x, 1.35, 0.0)
+		panel.material_override = glass_material
+		stop.add_child(panel)
+
+	var bench := MeshInstance3D.new()
+	var bench_mesh := BoxMesh.new()
+	bench_mesh.size = Vector3(2.8, 0.14, 0.48)
+	bench.mesh = bench_mesh
+	bench.position = Vector3(0.0, 0.72, 0.28)
+	bench.material_override = _material(Color(0.22, 0.34, 0.39), 0.72)
+	stop.add_child(bench)
+
+	var route_board := MeshInstance3D.new()
+	var board_mesh := BoxMesh.new()
+	board_mesh.size = Vector3(1.45, 0.72, 0.12)
+	route_board.mesh = board_mesh
+	route_board.position = Vector3(0.0, 2.0, -0.9)
+	route_board.material_override = _glow_material(Color(0.04, 0.48, 0.62))
+	stop.add_child(route_board)
+
+	var route_text := Label3D.new()
+	route_text.text = route_name
+	route_text.font_size =  thirty_two()
+	route_text.position = Vector3(0.0, 2.0, -0.82)
+	route_text.pixel_size = 0.006
+	route_text.modulate = Color.WHITE
+	stop.add_child(route_text)
+
+	var bin := MeshInstance3D.new()
+	var bin_mesh := CylinderMesh.new()
+	bin_mesh.top_radius = 0.25
+	bin_mesh.bottom_radius = 0.3
+	bin_mesh.height = 0.72
+	bin.mesh = bin_mesh
+	bin.position = Vector3(2.9, 0.36, 0.55)
+	bin.material_override = _material(Color(0.12, 0.2, 0.22), 0.85)
+	stop.add_child(bin)
+	add_child(stop)
+
+
+func thirty_two() -> int:
+	return 32
+
+
 func _create_traffic_signals() -> void:
 	# Decorative, low-cost traffic signal props at the downtown junctions.
 	# Emissive meshes provide readability without adding real-time point lights.
