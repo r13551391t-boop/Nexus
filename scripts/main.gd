@@ -168,7 +168,8 @@ func _ready() -> void:
 	_apply_weapon_upgrades()
 	startup_complete = true
 	if startup_overlay != null:
-		startup_overlay.visible = false
+		startup_overlay.text = "NEXUS DIAGNOSTIC // STARTUP COMPLETE\\n3D scene initialized. Report whether this text appears."
+		startup_overlay.visible = true
 
 
 func _setup_input_map() -> void:
