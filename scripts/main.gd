@@ -576,6 +576,73 @@ func _create_city() -> void:
 				continue
 			var pos := Vector3(float(x) * 34.0 + 15.0, 0.0, float(z) * 34.0 + 15.0)
 			_create_building(pos, rng.randi_range(9, 19), rng.randi_range(12, 34), rng.randi_range(9, 18), rng.randi_range(0, 3))
+	_create_city_details()
+
+
+func _create_city_details() -> void:
+	# Crosswalks at the central intersections make the downtown streets readable.
+	for lane in [-1, 0, 1]:
+		for axis in [0, 1]:
+			var center := Vector3(float(lane) * 34.0, 0.09, 0.0) if axis == 0 else Vector3(0.0, 0.09, float(lane) * 34.0)
+			for stripe in range(7):
+				var mark := MeshInstance3D.new()
+				var mark_mesh := BoxMesh.new()
+				mark_mesh.size = Vector3(0.72, 0.035, 2.2) if axis == 0 else Vector3(2.2, 0.035, 0.72)
+				mark.mesh = mark_mesh
+				var offset := (float(stripe) - 3.0) * 1.15
+				mark.position = center + (Vector3(offset, 0.0, 10.0) if axis == 0 else Vector3(10.0, 0.0, offset))
+				mark.material_override = _material(Color(0.82, 0.88, 0.88), 0.9)
+				add_child(mark)
+
+	# Low-poly streetlights with emissive heads; no expensive real-time lights on mobile.
+	for side in [-1.0, 1.0]:
+		for step in range(-3, 4):
+			var pole := Node3D.new()
+			var px := side * 11.4 if step % 2 == 0 else float(step) * 34.0
+			var pz := float(step) * 30.0 if step % 2 == 0 else side * 11.4
+			pole.position = Vector3(px, 0.0, pz)
+			var stem := MeshInstance3D.new()
+			var stem_mesh := CylinderMesh.new()
+			stem_mesh.top_radius = 0.075
+			stem_mesh.bottom_radius = 0.12
+			stem_mesh.height = 5.8
+			stem.mesh = stem_mesh
+			stem.position.y = 2.9
+			stem.material_override = _material(Color(0.12, 0.17, 0.22), 0.35, 0.75)
+			pole.add_child(stem)
+			var arm := MeshInstance3D.new()
+			var arm_mesh := BoxMesh.new()
+			arm_mesh.size = Vector3(1.1, 0.09, 0.09)
+			arm.mesh = arm_mesh
+			arm.position = Vector3(0.48, 5.65, 0.0)
+			arm.material_override = stem.material_override
+			pole.add_child(arm)
+			var lamp := MeshInstance3D.new()
+			var lamp_mesh := BoxMesh.new()
+			lamp_mesh.size = Vector3(0.48, 0.14, 0.34)
+			lamp.mesh = lamp_mesh
+			lamp.position = Vector3(0.95, 5.58, 0.0)
+			lamp.material_override = _glow_material(Color(1.0, 0.78, 0.42))
+			pole.add_child(lamp)
+			add_child(pole)
+
+	# Small green traffic islands and benches create a few visual landmarks.
+	for spot in [Vector3(12.0, 0.0, 12.0), Vector3(-12.0, 0.0, -12.0)]:
+		var planter := MeshInstance3D.new()
+		var planter_mesh := BoxMesh.new()
+		planter_mesh.size = Vector3(3.2, 0.55, 2.0)
+		planter.mesh = planter_mesh
+		planter.position = spot + Vector3(0.0, 0.28, 0.0)
+		planter.material_override = _material(Color(0.12, 0.22, 0.18), 0.9)
+		add_child(planter)
+		var shrub := MeshInstance3D.new()
+		var shrub_mesh := SphereMesh.new()
+		shrub_mesh.radius = 0.78
+		shrub_mesh.height = 1.2
+		shrub.mesh = shrub_mesh
+		shrub.position = spot + Vector3(0.0, 1.0, 0.0)
+		shrub.material_override = _material(Color(0.08, 0.34, 0.22), 0.95)
+		add_child(shrub)
 
 
 func _create_road(pos: Vector3, size: Vector2) -> void:
@@ -739,6 +806,41 @@ func _make_car(index: int) -> Node3D:
 	front_bumper.position = Vector3(0.0, 0.48, -2.12)
 	front_bumper.material_override = _material(Color(0.035, 0.045, 0.055), 0.45, 0.7)
 	car.add_child(front_bumper)
+
+	# Sport-car glass, LED headlights and aerodynamic side skirts.
+	var windshield := MeshInstance3D.new()
+	var windshield_mesh := BoxMesh.new()
+	windshield_mesh.size = Vector3(1.34, 0.46, 0.07)
+	windshield.mesh = windshield_mesh
+	windshield.position = Vector3(0.0, 1.48, -1.16)
+	windshield.rotation.x = deg_to_rad(-12.0)
+	windshield.material_override = _material(Color(0.025, 0.12, 0.18), 0.12, 0.72)
+	car.add_child(windshield)
+
+	for side in [-1.0, 1.0]:
+		var headlamp := MeshInstance3D.new()
+		var headlamp_mesh := BoxMesh.new()
+		headlamp_mesh.size = Vector3(0.48, 0.13, 0.07)
+		headlamp.mesh = headlamp_mesh
+		headlamp.position = Vector3(side * 0.62, 0.88, -2.1)
+		headlamp.material_override = _glow_material(Color(0.65, 0.9, 1.0))
+		car.add_child(headlamp)
+
+		var skirt := MeshInstance3D.new()
+		var skirt_mesh := BoxMesh.new()
+		skirt_mesh.size = Vector3(0.12, 0.22, 2.7)
+		skirt.mesh = skirt_mesh
+		skirt.position = Vector3(side * 0.96, 0.42, 0.0)
+		skirt.material_override = _material(Color(0.025, 0.035, 0.045), 0.35, 0.65)
+		car.add_child(skirt)
+
+	var hood_vent := MeshInstance3D.new()
+	var vent_mesh := BoxMesh.new()
+	vent_mesh.size = Vector3(0.72, 0.045, 0.62)
+	hood_vent.mesh = vent_mesh
+	hood_vent.position = Vector3(0.0, 1.045, -1.35)
+	hood_vent.material_override = _material(Color(0.025, 0.035, 0.045), 0.28, 0.7)
+	car.add_child(hood_vent)
 
 	var spoiler := MeshInstance3D.new()
 	var spoiler_mesh := BoxMesh.new()
