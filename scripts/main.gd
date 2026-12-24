@@ -1138,6 +1138,7 @@ func _create_city() -> void:
 	_create_traffic_signals()
 	_create_outer_district()
 	_create_service_landmarks()
+	_create_shopfronts()
 	_create_supply_pickups()
 	_create_pedestrians()
 	_create_ambient_traffic()
@@ -1229,6 +1230,91 @@ func _create_landmark_building(pos: Vector3, title: String, accent: Color, hospi
 	collision.position.y = 4.5
 	building.add_child(collision)
 	add_child(building)
+
+
+func _create_shopfronts() -> void:
+	# A compact pedestrian retail strip beside the central avenue.
+	var shop_data := [
+		["NEXUS CAFE", Color(0.08, 0.56, 0.62), Color(0.95, 0.58, 0.22)],
+		["TECH HUB", Color(0.16, 0.34, 0.68), Color(0.12, 0.82, 0.94)],
+		["CITY STYLE", Color(0.52, 0.18, 0.38), Color(0.96, 0.42, 0.66)]
+	]
+	for i in range(shop_data.size()):
+		var data: Array = shop_data[i]
+		_create_shopfront(Vector3(15.0 + float(i) * 9.0, 0.0, -17.0), str(data[0]), data[1], data[2])
+
+
+func _create_shopfront(pos: Vector3, title: String, facade_color: Color, accent: Color) -> void:
+	var shop := StaticBody3D.new()
+	shop.name = "Shop_" + title.replace(" ", "_")
+	shop.position = pos
+
+	var shell := MeshInstance3D.new()
+	var shell_mesh := BoxMesh.new()
+	shell_mesh.size = Vector3(8.2, 5.8, 6.8)
+	shell.mesh = shell_mesh
+	shell.position.y = 2.9
+	shell.material_override = _material(facade_color, 0.62, 0.12)
+	shop.add_child(shell)
+
+	var canopy := MeshInstance3D.new()
+	var canopy_mesh := BoxMesh.new()
+	canopy_mesh.size = Vector3(8.45, 0.28, 1.25)
+	canopy.mesh = canopy_mesh
+	canopy.position = Vector3(0.0, 3.45, 3.72)
+	canopy.material_override = _material(accent, 0.34, 0.38)
+	shop.add_child(canopy)
+
+	# Full-width shop glazing and a clearly framed entrance.
+	var glass := MeshInstance3D.new()
+	var glass_mesh := BoxMesh.new()
+	glass_mesh.size = Vector3(6.5, 2.45, 0.12)
+	glass.mesh = glass_mesh
+	glass.position = Vector3(-0.55, 1.95, 3.48)
+	glass.material_override = _material(Color(0.035, 0.18, 0.24), 0.12, 0.82)
+	shop.add_child(glass)
+
+	var door := MeshInstance3D.new()
+	var door_mesh := BoxMesh.new()
+	door_mesh.size = Vector3(1.05, 2.5, 0.14)
+	door.mesh = door_mesh
+	door.position = Vector3(3.05, 1.95, 3.5)
+	door.material_override = _material(Color(0.06, 0.13, 0.18), 0.18, 0.7)
+	shop.add_child(door)
+
+	var sign := MeshInstance3D.new()
+	var sign_mesh := BoxMesh.new()
+	sign_mesh.size = Vector3(6.8, 0.92, 0.2)
+	sign.mesh = sign_mesh
+	sign.position = Vector3(0.0, 4.65, 3.52)
+	sign.material_override = _glow_material(accent)
+	shop.add_child(sign)
+
+	var lettering := Label3D.new()
+	lettering.text = title
+	lettering.font_size = 42
+	lettering.position = Vector3(0.0, 4.58, 3.66)
+	lettering.pixel_size = 0.009
+	lettering.modulate = Color.WHITE
+	shop.add_child(lettering)
+
+	# Warm display windows make the retail strip readable at night.
+	for x in [-2.2, 1.0]:
+		var display := MeshInstance3D.new()
+		var display_mesh := BoxMesh.new()
+		display_mesh.size = Vector3(0.12, 0.12, 0.16)
+		display.mesh = display_mesh
+		display.position = Vector3(x, 0.68, 3.58)
+		display.material_override = _glow_material(Color(1.0, 0.72, 0.38))
+		shop.add_child(display)
+
+	var collision := CollisionShape3D.new()
+	var collision_mesh := BoxShape3D.new()
+	collision_mesh.size = Vector3(8.2, 5.8, 6.8)
+	collision.shape = collision_mesh
+	collision.position.y = 2.9
+	shop.add_child(collision)
+	add_child(shop)
 
 
 func _create_supply_pickups() -> void:
