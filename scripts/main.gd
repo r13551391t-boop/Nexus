@@ -167,6 +167,7 @@ func _ready() -> void:
 	_update_wave_hud()
 	_apply_weapon_upgrades()
 	startup_complete = true
+	print("NEXUS_STARTUP_COMPLETE")
 	if startup_overlay != null:
 		startup_overlay.text = "NEXUS DIAGNOSTIC // STARTUP COMPLETE\\n3D scene initialized. Report whether this text appears."
 		startup_overlay.visible = true
