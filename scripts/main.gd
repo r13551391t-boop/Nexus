@@ -1380,6 +1380,15 @@ func _create_pedestrians() -> void:
 		legs.position = Vector3(0.0, 0.34, 0.0)
 		legs.material_override = _material(Color(0.10, 0.14, 0.20), 0.9)
 		npc.add_child(legs)
+		# Use the imported animated character asset for half the crowd; retain
+		# lightweight procedural pedestrians for the remaining mobile-friendly mix.
+		if i % 2 == 0 and ResourceLoader.exists(HERO_MODEL_PATH):
+			var crowd_animator := _attach_animated_character(npc, rng.randf_range(0.31, 0.35), "Man_Walk")
+			if crowd_animator != null:
+				torso.visible = false
+				head.visible = false
+				legs.visible = false
+				npc.set_meta("animated_crowd_member", true)
 		add_child(npc)
 		pedestrians.append(npc)
 
