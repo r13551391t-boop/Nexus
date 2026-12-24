@@ -1507,6 +1507,33 @@ func _create_building(pos: Vector3, width: float, height: float, depth: float, s
 				window.position = Vector3((float(col) - float(columns - 1) * 0.5) * 2.0, 2.0 + float(row) * 3.0, side * (depth * 0.5 + 0.045))
 				window.material_override = window_mat if rng.randf() > 0.22 else _material(Color(0.055, 0.09, 0.13))
 				building.add_child(window)
+			# Matching glass panels on the perpendicular facades add depth to each block.
+			for side in [-1.0, 1.0]:
+				var side_window := MeshInstance3D.new()
+				var side_mesh := BoxMesh.new()
+				side_mesh.size = Vector3(0.07, 1.25, 0.9)
+				side_window.mesh = side_mesh
+				side_window.position = Vector3(side * (width * 0.5 + 0.045), 2.0 + float(row) * 3.0, (float(col) - float(columns - 1) * 0.5) * 2.0)
+				side_window.material_override = window_mat if rng.randf() > 0.22 else _material(Color(0.055, 0.09, 0.13))
+				building.add_child(side_window)
+	# Architectural corner fins and rooftop service units break up the flat silhouettes.
+	for side_x in [-1.0, 1.0]:
+		for side_z in [-1.0, 1.0]:
+			var fin := MeshInstance3D.new()
+			var fin_mesh := BoxMesh.new()
+			fin_mesh.size = Vector3(0.22, height, 0.22)
+			fin.mesh = fin_mesh
+			fin.position = Vector3(side_x * (width * 0.5 - 0.12), height * 0.5, side_z * (depth * 0.5 - 0.12))
+			fin.material_override = _material(Color(0.09, 0.14, 0.19), 0.46, 0.28)
+			building.add_child(fin)
+	for unit in range(2):
+		var rooftop_unit := MeshInstance3D.new()
+		var unit_mesh := BoxMesh.new()
+		unit_mesh.size = Vector3(1.35, 0.72, 1.0)
+		rooftop_unit.mesh = unit_mesh
+		rooftop_unit.position = Vector3((float(unit) - 0.5) * minf(width * 0.45, 2.4), height + 0.52, 0.0)
+		rooftop_unit.material_override = _material(Color(0.12, 0.17, 0.21), 0.72)
+		building.add_child(rooftop_unit)
 	var collision := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	var box_shape := BoxShape3D.new()
@@ -1571,6 +1598,56 @@ func _make_car(index: int) -> Node3D:
 			wheel.position = Vector3(side * 1.02, 0.48, axle)
 			wheel.material_override = _material(Color(0.018, 0.022, 0.028), 0.92)
 			car.add_child(wheel)
+			var rim := MeshInstance3D.new()
+			var rim_mesh := CylinderMesh.new()
+			rim_mesh.top_radius = 0.22
+			rim_mesh.bottom_radius = 0.22
+			rim_mesh.height = 0.30
+			rim.mesh = rim_mesh
+			rim.rotation.z = PI * 0.5
+			rim.position = Vector3(side * 1.18, 0.48, axle)
+			trim.material_override = _material(Color(0.42, 0.52, 0.58), 0.22, 0.82)
+			car.add_child(rim)
+	# Glass roof, front/rear bumpers, bright LED headlamps and red tail lamps.
+	var windshield := MeshInstance3D.new()
+	var glass_mesh := BoxMesh.new()
+	glass_mesh.size = Vector3(1.38, 0.48, 0.08)
+	windshield.mesh = glass_mesh
+	windshield.position = Vector3(0.0, 1.48, -0.91)
+	windshield.rotation.x = -0.34
+	windshield.material_override = _material(Color(0.025, 0.11, 0.16), 0.12, 0.88)
+	car.add_child(windshield)
+	var rear_glass := MeshInstance3D.new()
+	rear_glass.mesh = glass_mesh
+	rear_glass.position = Vector3(0.0, 1.48, 0.70)
+	rear_glass.rotation.x = 0.34
+	rear_glass.material_override = windshield.material_override
+	car.add_child(rear_glass)
+	for side in [-1.0, 1.0]:
+		var headlamp := MeshInstance3D.new()
+		var lamp_mesh := BoxMesh.new()
+		lamp_mesh.size = Vector3(0.42, 0.13, 0.08)
+		headlamp.mesh = lamp_mesh
+		headlamp.position = Vector3(side * 0.62, 0.78, -2.08)
+		headlamp.material_override = _glow_material(Color(0.72, 0.92, 1.0))
+		car.add_child(headlamp)
+		var tail_lamp := MeshInstance3D.new()
+		tail_lamp.mesh = lamp_mesh
+		tail_lamp.position = Vector3(side * 0.66, 0.78, 2.08)
+		tail_lamp.material_override = _glow_material(Color(1.0, 0.055, 0.035))
+		car.add_child(tail_lamp)
+	var front_bumper := MeshInstance3D.new()
+	var bumper_mesh := BoxMesh.new()
+	bumper_mesh.size = Vector3(1.9, 0.16, 0.18)
+	front_bumper.mesh = bumper_mesh
+	front_bumper.position = Vector3(0.0, 0.48, -2.08)
+	front_bumper.material_override = _material(Color(0.12, 0.15, 0.18), 0.28, 0.7)
+	car.add_child(front_bumper)
+	var rear_bumper := MeshInstance3D.new()
+	rear_bumper.mesh = bumper_mesh
+	rear_bumper.position = Vector3(0.0, 0.48, 2.08)
+	rear_bumper.material_override = front_bumper.material_override
+	car.add_child(rear_bumper)
 	return car
 
 func _create_bots() -> void:
