@@ -284,7 +284,12 @@ func _create_environment() -> void:
 	city_sun = sun
 	sun.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
 	sun.light_energy = 1.35
-	sun.shadow_enabled = not OS.has_feature("mobile")
+	# A single cascaded sun shadow gives buildings, cars and characters grounded depth.
+	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = 92.0
+	sun.shadow_bias = 0.075
+	sun.shadow_normal_bias = 1.15
 	add_child(sun)
 	_update_day_night(0.0)
 
@@ -1338,6 +1343,7 @@ func _create_city() -> void:
 			var pos := Vector3(float(x) * 34.0 + 15.0, 0.0, float(z) * 34.0 + 15.0)
 			_create_building(pos, rng.randi_range(9, 19), rng.randi_range(12, 34), rng.randi_range(9, 18), rng.randi_range(0, 3))
 	_create_city_details()
+	_create_street_surface_details()
 	_create_repair_garage()
 	_create_traffic_signals()
 	_create_outer_district()
@@ -1741,6 +1747,86 @@ func _create_city_details() -> void:
 	_create_bus_stop(Vector3(-45.0, 0.0, -13.2), PI * 0.5, "DOWNTOWN")
 	_create_bus_stop(Vector3(45.0, 0.0, 81.0), 0.0, "MARKET ST")
 	_create_bus_stop(Vector3(-81.0, 0.0, 45.0), PI * 0.5, "HOSPITAL")
+
+
+func _create_street_surface_details() -> void:
+	# Raised, metallic manhole covers and drainage grates add close-up street depth.
+	var iron_material := _material(Color(0.12, 0.16, 0.19), 0.72, 0.78)
+	var inset_material := _material(Color(0.035, 0.05, 0.06), 0.88, 0.28)
+	var grate_material := _material(Color(0.20, 0.25, 0.27), 0.58, 0.82)
+	for ix in [-1, 0, 1]:
+		for iz in [-1, 0, 1]:
+			var junction := Vector3(float(ix) * 34.0, 0.0, float(iz) * 34.0)
+			if ix == 0 and iz == 0:
+				continue
+			var cover := Node3D.new()
+			cover.name = "StreetManhole"
+			cover.position = junction + Vector3(6.2, 0.075, 6.2)
+			var rim := MeshInstance3D.new()
+			var rim_mesh := TorusMesh.new()
+			rim_mesh.inner_radius = 0.48
+			rim_mesh.outer_radius = 0.58
+			rim.mesh = rim_mesh
+			rim.material_override = iron_material
+			cover.add_child(rim)
+			var plate := MeshInstance3D.new()
+			var plate_mesh := CylinderMesh.new()
+			plate_mesh.top_radius = 0.47
+			plate_mesh.bottom_radius = 0.47
+			plate_mesh.height = 0.055
+			plate.mesh = plate_mesh
+			plate.material_override = inset_material
+			cover.add_child(plate)
+			for slot in range(5):
+				var groove := MeshInstance3D.new()
+				var groove_mesh := BoxMesh.new()
+				groove_mesh.size = Vector3(0.055, 0.018, 0.58)
+				groove.mesh = groove_mesh
+				groove.position = Vector3((float(slot) - 2.0) * 0.14, 0.04, 0.0)
+				groove.material_override = grate_material
+				cover.add_child(groove)
+			add_child(cover)
+
+	# Drainage channels sit beside the curbs rather than floating on the road.
+	for side in [-1.0, 1.0]:
+		for segment in range(-3, 4):
+			var drain := MeshInstance3D.new()
+			var drain_mesh := BoxMesh.new()
+			drain_mesh.size = Vector3(0.72, 0.045, 0.24)
+			drain.mesh = drain_mesh
+			drain.position = Vector3(float(segment) * 34.0, 0.095, side * 9.18)
+			drain.material_override = grate_material
+			add_child(drain)
+			for bar in range(4):
+				var slot := MeshInstance3D.new()
+				var slot_mesh := BoxMesh.new()
+				slot_mesh.size = Vector3(0.045, 0.018, 0.19)
+				slot.mesh = slot_mesh
+				slot.position = drain.position + Vector3((float(bar) - 1.5) * 0.16, 0.03, 0.0)
+				slot.material_override = inset_material
+				add_child(slot)
+
+	# Short reflective bollards protect the pedestrian corners.
+	for corner in [Vector3(-9.6, 0.0, -9.6), Vector3(9.6, 0.0, -9.6), Vector3(-9.6, 0.0, 9.6), Vector3(9.6, 0.0, 9.6)]:
+		for offset in [-1.0, 1.0]:
+			var bollard := MeshInstance3D.new()
+			var bollard_mesh := CylinderMesh.new()
+			bollard_mesh.top_radius = 0.10
+			bollard_mesh.bottom_radius = 0.14
+			bollard_mesh.height = 0.82
+			bollard.mesh = bollard_mesh
+			bollard.position = corner + Vector3(offset * 0.42, 0.41, 0.0)
+			bollard.material_override = iron_material
+			add_child(bollard)
+			var reflective_band := MeshInstance3D.new()
+			var band_mesh := CylinderMesh.new()
+			band_mesh.top_radius = 0.105
+			band_mesh.bottom_radius = 0.105
+			band_mesh.height = 0.12
+			reflective_band.mesh = band_mesh
+			reflective_band.position = bollard.position + Vector3(0.0, 0.16, 0.0)
+			reflective_band.material_override = _glow_material(Color(0.16, 0.72, 0.9))
+			add_child(reflective_band)
 
 
 func _create_bus_stop(pos: Vector3, facing: float, route_name: String) -> void:
