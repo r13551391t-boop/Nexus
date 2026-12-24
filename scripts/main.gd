@@ -277,9 +277,10 @@ func _create_camera() -> void:
 func _process(delta: float) -> void:
 	if player == null or camera == null:
 		return
-	var target_position := player.global_position + Vector3(0.0, 6.5, 10.5)
+	var follow_target := active_vehicle if driving and active_vehicle != null else player
+	var target_position := follow_target.global_position + Vector3(0.0, 6.5, 10.5)
 	camera.global_position = camera.global_position.lerp(target_position, clampf(delta * 4.5, 0.0, 1.0))
-	camera.look_at(player.global_position + Vector3(0.0, 1.0, 0.0), Vector3.UP)
+	camera.look_at(follow_target.global_position + Vector3(0.0, 1.0, 0.0), Vector3.UP)
 	for crystal in crystals:
 		if is_instance_valid(crystal):
 			crystal.rotate_y(delta * 1.4)
@@ -429,6 +430,18 @@ func _create_hud() -> void:
 	_create_button(root, "RUN", 0.86, 0.62, "sprint")
 	_create_button(root, "FIRE", 0.86, 0.91, "fire")
 	_create_button(root, "CAR", 0.73, 0.91, "interact")
+	weapon_label = Label.new()
+	weapon_label.anchor_left = 1.0
+	weapon_label.anchor_right = 1.0
+	weapon_label.offset_left = -260.0
+	weapon_label.offset_right = -20.0
+	weapon_label.offset_top = 18.0
+	weapon_label.offset_bottom = 45.0
+	weapon_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	weapon_label.text = "PULSE RIFLE  //  AMMO %03d" % ammo
+	weapon_label.add_theme_font_size_override("font_size", 15)
+	weapon_label.add_theme_color_override("font_color", Color(0.5, 0.9, 1.0))
+	root.add_child(weapon_label)
 	_create_skin_button(root, "SKIN  ◀", 0.5, -118.0, -60.0, -20.0, -5.0)
 	_create_skin_button(root, "SKIN  ▶", 0.5, 60.0, 118.0, -20.0, -5.0)
 
