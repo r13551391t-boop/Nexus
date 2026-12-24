@@ -464,13 +464,14 @@ func _create_player() -> void:
 			forearm.position = Vector3(side * 0.43, 0.92, -0.02)
 			forearm.material_override = _material(Color(0.08, 0.13, 0.19), 0.34, 0.6)
 			player.add_child(forearm)
-		var boot := MeshInstance3D.new()
-		var boot_mesh := BoxMesh.new()
-		boot_mesh.size = Vector3(0.34, 0.22, 0.48)
-		boot.mesh = boot_mesh
-		boot.position = Vector3(side * 0.22, 0.12, -0.12)
-		boot.material_override = _material(Color(0.025, 0.04, 0.055), 0.62, 0.32)
-		player.add_child(boot)
+		for foot_side in [-1.0, 1.0]:
+			var boot := MeshInstance3D.new()
+			var boot_mesh := BoxMesh.new()
+			boot_mesh.size = Vector3(0.34, 0.22, 0.48)
+			boot.mesh = boot_mesh
+			boot.position = Vector3(foot_side * 0.22, 0.12, -0.12)
+			boot.material_override = _material(Color(0.025, 0.04, 0.055), 0.62, 0.32)
+			player.add_child(boot)
 
 	# Color-coded shoulder light bars keep every unlocked suit visibly distinct,
 	# including when the animated GLB hero model is active.
