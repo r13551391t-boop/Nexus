@@ -496,8 +496,8 @@ func _create_hud() -> void:
 	_create_button(root, "RUN", 0.86, 0.62, "sprint")
 	_create_button(root, "FIRE", 0.86, 0.91, "fire")
 	_create_button(root, "CAR", 0.73, 0.91, "interact")
-	_create_skin_button(root, "WEAPON", 0.70, -46.0, 46.0, -130.0, -82.0)
-	_create_skin_button(root, "RELOAD", 0.86, -46.0, 46.0, -130.0, -82.0)
+	_create_combat_button(root, "WEAPON", 0.69, 0.16, _cycle_weapon)
+	_create_combat_button(root, "RELOAD", 0.82, 0.16, _reload_weapon)
 	weapon_label = Label.new()
 	weapon_label.anchor_left = 1.0
 	weapon_label.anchor_right = 1.0
@@ -543,11 +543,31 @@ func _create_button(root: Control, text_value: String, anchor_x: float, anchor_y
 	root.add_child(button)
 
 
+func _create_combat_button(root: Control, label_text: String, anchor_x: float, anchor_y: float, callback: Callable) -> void:
+	var button := Button.new()
+	button.text = label_text
+	button.anchor_left = anchor_x
+	button.anchor_right = anchor_x
+	button.anchor_top = anchor_y
+	button.anchor_bottom = anchor_y
+	button.offset_left = -42.0
+	button.offset_right = 42.0
+	button.offset_top = -22.0
+	button.offset_bottom = 22.0
+	button.custom_minimum_size = Vector2(84.0, 44.0)
+	button.focus_mode = Control.FOCUS_NONE
+	button.add_theme_font_size_override("font_size", 12)
+	button.modulate = Color(0.72, 0.9, 1.0, 0.94)
+	button.pressed.connect(callback)
+	root.add_child(button)
+
 func _create_skin_button(root: Control, label_text: String, anchor_x: float, left: float, right: float, top: float, bottom: float) -> void:
 	var button := Button.new()
 	button.text = label_text
 	button.anchor_left = anchor_x
 	button.anchor_right = anchor_x
+	button.anchor_top = 0.5
+	button.anchor_bottom = 0.5
 	button.offset_left = left
 	button.offset_right = right
 	button.offset_top = top
