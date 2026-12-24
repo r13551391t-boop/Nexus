@@ -65,6 +65,9 @@ var mission_stage := 1
 var boss_defeated := false
 var menu_open := true
 var credits := 250
+var health := 100
+var armor_level := 0
+var weapon_upgrade_levels: Array[int] = [0, 0, 0]
 var unlocked_skins: Array[bool] = [true, false, false, false, false]
 var menu_panel: PanelContainer
 var credits_label: Label
@@ -99,6 +102,7 @@ const CITY_BUILDING_SOURCE_DEPTHS := [2.2195, 4.3906, 4.3960, 3.8558, 3.8696, 3.
 
 
 func _ready() -> void:
+	_load_progress()
 	rng.randomize()
 	_setup_input_map()
 	_create_environment()
@@ -116,6 +120,7 @@ func _ready() -> void:
 	_update_combat_hud()
 	combat_wave = 1
 	_update_wave_hud()
+	_apply_weapon_upgrades()
 
 
 func _setup_input_map() -> void:
@@ -665,10 +670,10 @@ func _create_main_menu(root: Control) -> void:
 	menu_panel.anchor_right = 0.5
 	menu_panel.anchor_bottom = 0.5
 	menu_panel.offset_left = -175.0
-	menu_panel.offset_top = -175.0
+	menu_panel.offset_top = -245.0
 	menu_panel.offset_right = 175.0
-	menu_panel.offset_bottom = 175.0
-	menu_panel.custom_minimum_size = Vector2(350.0, 350.0)
+	menu_panel.offset_bottom = 245.0
+	menu_panel.custom_minimum_size = Vector2(350.0, 490.0)
 	menu_panel.add_theme_stylebox_override("panel", _menu_panel_style())
 	root.add_child(menu_panel)
 	var layout := VBoxContainer.new()
@@ -689,6 +694,9 @@ func _create_main_menu(root: Control) -> void:
 	_add_menu_button(layout, "NEXT CHARACTER", _cycle_unlocked_skin)
 	_add_menu_button(layout, "UNLOCK NEXT SUIT  //  150 CR", _unlock_next_skin)
 	_add_menu_button(layout, "AMMO SUPPLY  //  100 CR", _buy_ammo)
+	_add_menu_button(layout, "UPGRADE CURRENT WEAPON  //  120 CR", _upgrade_weapon)
+	_add_menu_button(layout, "UPGRADE ARMOR  //  180 CR", _upgrade_armor)
+	_add_menu_button(layout, "MEDKIT  //  80 CR", _buy_medkit)
 	_add_menu_button(layout, "RESUME", _close_menu)
 
 func _menu_panel_style() -> StyleBoxFlat:
@@ -740,6 +748,7 @@ func _unlock_next_skin() -> void:
 			_apply_skin(selected_skin)
 			mission_label.text = "SUIT UNLOCKED // " + SKIN_NAMES[i]
 			_update_economy_hud()
+			_save_progress()
 			return
 	mission_label.text = "ALL CHARACTER SUITS UNLOCKED"
 
@@ -752,7 +761,84 @@ func _buy_ammo() -> void:
 		weapon_reserve[i] += [60, 20, 100][i]
 	_update_combat_hud()
 	_update_economy_hud()
+	_save_progress()
 	mission_label.text = "AMMO SUPPLY PURCHASED"
+
+func _upgrade_weapon() -> void:
+	var level := weapon_upgrade_levels[selected_weapon]
+	if level >= 5:
+		mission_label.text = "WEAPON UPGRADE MAXED"
+		return
+	if credits < 120:
+		mission_label.text = "NOT ENOUGH CREDITS // NEED 120"
+		return
+	credits -= 120
+	weapon_upgrade_levels[selected_weapon] += 1
+	_apply_weapon_upgrades()
+	_update_economy_hud()
+	_save_progress()
+	mission_label.text = "%s UPGRADED // LV %d" % [weapon_names[selected_weapon], weapon_upgrade_levels[selected_weapon]]
+
+func _upgrade_armor() -> void:
+	if armor_level >= 5:
+		mission_label.text = "ARMOR UPGRADE MAXED"
+		return
+	if credits < 180:
+		mission_label.text = "NOT ENOUGH CREDITS // NEED 180"
+		return
+	credits -= 180
+	armor_level += 1
+	_update_economy_hud()
+	_save_progress()
+	mission_label.text = "ARMOR UPGRADED // LV %d" % armor_level
+
+func _buy_medkit() -> void:
+	if credits < 80:
+		mission_label.text = "NOT ENOUGH CREDITS // NEED 80"
+		return
+	if health >= 100:
+		mission_label.text = "HEALTH ALREADY FULL"
+		return
+	credits -= 80
+	health = mini(100, health + 50)
+	_update_combat_hud()
+	_update_economy_hud()
+	_save_progress()
+	mission_label.text = "MEDKIT USED // +50 HEALTH"
+
+func _apply_weapon_upgrades() -> void:
+	weapon_damage = [34, 75, 14]
+	for i in range(weapon_damage.size()):
+		weapon_damage[i] = int(round(float(weapon_damage[i]) * (1.0 + 0.15 * float(weapon_upgrade_levels[i]))))
+
+func _load_progress() -> void:
+	var config := ConfigFile.new()
+	if config.load("user://nexus_progress.cfg") != OK:
+		return
+	credits = int(config.get_value("player", "credits", credits))
+	health = clampi(int(config.get_value("player", "health", 100)), 1, 100)
+	armor_level = clampi(int(config.get_value("player", "armor_level", 0)), 0, 5)
+	var saved_skins: Array = config.get_value("player", "unlocked_skins", [true, false, false, false, false])
+	for i in range(mini(saved_skins.size(), unlocked_skins.size())):
+		unlocked_skins[i] = bool(saved_skins[i])
+	var saved_upgrades: Array = config.get_value("player", "weapon_upgrades", [0, 0, 0])
+	for i in range(mini(saved_upgrades.size(), weapon_upgrade_levels.size())):
+		weapon_upgrade_levels[i] = clampi(int(saved_upgrades[i]), 0, 5)
+	selected_skin = clampi(int(config.get_value("player", "selected_skin", 0)), 0, SKIN_NAMES.size() - 1)
+	if not unlocked_skins[selected_skin]:
+		selected_skin = 0
+
+func _save_progress() -> void:
+	var config := ConfigFile.new()
+	config.set_value("player", "credits", credits)
+	config.set_value("player", "health", health)
+	config.set_value("player", "armor_level", armor_level)
+	config.set_value("player", "unlocked_skins", unlocked_skins)
+	config.set_value("player", "weapon_upgrades", weapon_upgrade_levels)
+	config.set_value("player", "selected_skin", selected_skin)
+	var error := config.save("user://nexus_progress.cfg")
+	if error != OK:
+		push_warning("NEXUS progress could not be saved: %s" % error)
 
 func _update_economy_hud() -> void:
 	if credits_label != null:
@@ -842,6 +928,7 @@ func _apply_skin(index: int) -> void:
 	player_head_mesh.material_override = _material(color.lightened(0.18), 0.28, 0.1)
 	if skin_label != null:
 		skin_label.text = "SUIT: " + SKIN_NAMES[index]
+	_save_progress()
 
 
 func _update_hud() -> void:
@@ -1374,6 +1461,7 @@ func _damage_bot(bot: CharacterBody3D, amount: int) -> void:
 		enemies_defeated += 1
 		credits += 25 if not bot.get_meta("is_boss", false) else 500
 		_update_economy_hud()
+		_save_progress()
 		if bot.get_meta("is_boss", false):
 			boss_defeated = true
 			game_finished = true
@@ -1420,13 +1508,15 @@ func _damage_player(amount: int) -> void:
 	if player_damage_cooldown > 0.0 or game_finished:
 		return
 	player_damage_cooldown = 0.55
-	health = maxi(0, health - amount)
+	var reduced_damage := maxi(1, int(round(float(amount) * (1.0 - 0.08 * float(armor_level)))))
+	health = maxi(0, health - reduced_damage)
 	if health <= 0:
 		health = 100
 		player.global_position = Vector3(0.0, 1.0, 0.0)
 		for bot in bots:
 			if is_instance_valid(bot):
 				bot.global_position += Vector3(0.0, 0.0, -8.0)
+		_save_progress()
 	_update_combat_hud()
 
 
