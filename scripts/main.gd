@@ -63,6 +63,11 @@ var boss_health_label: Label
 var minimap: NEXUSMiniMap
 var mission_stage := 1
 var boss_defeated := false
+var menu_open := true
+var credits := 250
+var unlocked_skins: Array[bool] = [true, false, false, false, false]
+var menu_panel: PanelContainer
+var credits_label: Label
 var rng := RandomNumberGenerator.new()
 var player_body_mesh: MeshInstance3D
 var player_head_mesh: MeshInstance3D
@@ -412,7 +417,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if player == null or game_finished:
+	if player == null or game_finished or menu_open:
 		return
 	if Input.is_action_just_pressed("interact"):
 		_toggle_vehicle()
@@ -638,7 +643,120 @@ func _create_hud() -> void:
 	root.add_child(crosshair_label)
 	_create_skin_button(root, "SKIN  ◀", 0.5, -118.0, -60.0, -20.0, -5.0)
 	_create_skin_button(root, "SKIN  ▶", 0.5, 60.0, 118.0, -20.0, -5.0)
+	credits_label = Label.new()
+	credits_label.anchor_left = 1.0
+	credits_label.anchor_right = 1.0
+	credits_label.offset_left = -230.0
+	credits_label.offset_right = -20.0
+	credits_label.offset_top = 80.0
+	credits_label.offset_bottom = 108.0
+	credits_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	credits_label.add_theme_font_size_override("font_size", 17)
+	credits_label.add_theme_color_override("font_color", Color(1.0, 0.82, 0.28))
+	root.add_child(credits_label)
+	_create_main_menu(root)
+	_update_economy_hud()
 
+
+func _create_main_menu(root: Control) -> void:
+	menu_panel = PanelContainer.new()
+	menu_panel.anchor_left = 0.5
+	menu_panel.anchor_top = 0.5
+	menu_panel.anchor_right = 0.5
+	menu_panel.anchor_bottom = 0.5
+	menu_panel.offset_left = -175.0
+	menu_panel.offset_top = -175.0
+	menu_panel.offset_right = 175.0
+	menu_panel.offset_bottom = 175.0
+	menu_panel.custom_minimum_size = Vector2(350.0, 350.0)
+	menu_panel.add_theme_stylebox_override("panel", _menu_panel_style())
+	root.add_child(menu_panel)
+	var layout := VBoxContainer.new()
+	layout.add_theme_constant_override("separation", 12)
+	menu_panel.add_child(layout)
+	var heading := Label.new()
+	heading.text = "N E X U S  //  COMMAND"
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	heading.add_theme_font_size_override("font_size", 22)
+	heading.add_theme_color_override("font_color", Color(0.35, 0.88, 1.0))
+	layout.add_child(heading)
+	var subtitle := Label.new()
+	subtitle.text = "CITY OPERATIONS  •  SURVIVAL PROTOCOL"
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	subtitle.add_theme_font_size_override("font_size", 11)
+	layout.add_child(subtitle)
+	_add_menu_button(layout, "START MISSION", _start_mission)
+	_add_menu_button(layout, "NEXT CHARACTER", _cycle_unlocked_skin)
+	_add_menu_button(layout, "UNLOCK NEXT SUIT  //  150 CR", _unlock_next_skin)
+	_add_menu_button(layout, "AMMO SUPPLY  //  100 CR", _buy_ammo)
+	_add_menu_button(layout, "RESUME", _close_menu)
+
+func _menu_panel_style() -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.015, 0.035, 0.065, 0.96)
+	style.border_color = Color(0.12, 0.72, 0.92, 0.9)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(12)
+	style.content_margin_left = 18.0
+	style.content_margin_right = 18.0
+	style.content_margin_top = 18.0
+	style.content_margin_bottom = 18.0
+	return style
+
+func _add_menu_button(parent: VBoxContainer, caption: String, action: Callable) -> void:
+	var button := Button.new()
+	button.text = caption
+	button.custom_minimum_size = Vector2(290.0, 42.0)
+	button.focus_mode = Control.FOCUS_NONE
+	button.add_theme_font_size_override("font_size", 14)
+	button.pressed.connect(action)
+	parent.add_child(button)
+
+func _start_mission() -> void:
+	menu_open = false
+	if menu_panel != null:
+		menu_panel.visible = false
+
+func _close_menu() -> void:
+	_start_mission()
+
+func _cycle_unlocked_skin() -> void:
+	for step in range(1, SKIN_NAMES.size() + 1):
+		var candidate := (selected_skin + step) % SKIN_NAMES.size()
+		if unlocked_skins[candidate]:
+			selected_skin = candidate
+			_apply_skin(selected_skin)
+			return
+
+func _unlock_next_skin() -> void:
+	for i in range(unlocked_skins.size()):
+		if not unlocked_skins[i]:
+			if credits < 150:
+				mission_label.text = "NOT ENOUGH CREDITS // NEED 150"
+				return
+			credits -= 150
+			unlocked_skins[i] = true
+			selected_skin = i
+			_apply_skin(selected_skin)
+			mission_label.text = "SUIT UNLOCKED // " + SKIN_NAMES[i]
+			_update_economy_hud()
+			return
+	mission_label.text = "ALL CHARACTER SUITS UNLOCKED"
+
+func _buy_ammo() -> void:
+	if credits < 100:
+		mission_label.text = "NOT ENOUGH CREDITS // NEED 100"
+		return
+	credits -= 100
+	for i in range(weapon_reserve.size()):
+		weapon_reserve[i] += [60, 20, 100][i]
+	_update_combat_hud()
+	_update_economy_hud()
+	mission_label.text = "AMMO SUPPLY PURCHASED"
+
+func _update_economy_hud() -> void:
+	if credits_label != null:
+		credits_label.text = "CREDITS  %04d" % credits
 
 func _create_button(root: Control, text_value: String, anchor_x: float, anchor_y: float, action: String) -> void:
 	var button := Button.new()
@@ -708,8 +826,12 @@ func _on_control_up(action: String) -> void:
 
 
 func _change_skin(direction: int) -> void:
-	selected_skin = wrapi(selected_skin + direction, 0, SKIN_COLORS.size())
-	_apply_skin(selected_skin)
+	for step in range(1, SKIN_NAMES.size() + 1):
+		var candidate := wrapi(selected_skin + direction * step, 0, SKIN_NAMES.size())
+		if unlocked_skins[candidate]:
+			selected_skin = candidate
+			_apply_skin(selected_skin)
+			return
 
 
 func _apply_skin(index: int) -> void:
@@ -725,8 +847,8 @@ func _apply_skin(index: int) -> void:
 func _update_hud() -> void:
 	if hud != null:
 		hud.text = "CORES %d/%d   SUPPLIES %d/%d" % [collected, TOTAL_CRYSTALS, supplies_collected, TOTAL_SUPPLIES]
-	if mission_label != null and not game_finished:
-		mission_label.text = "MISSION  //  EXPLORE THE CITY & COLLECT SUPPLIES"
+	if mission_label != null and not game_finished and mission_stage == 1:
+		mission_label.text = "STORY 01 // RECOVER ENERGY CORES  %02d/%02d" % [collected, TOTAL_CRYSTALS]
 
 
 # --- NEXUS CITY COMBAT & VEHICLES UPDATE ---
@@ -1250,6 +1372,8 @@ func _damage_bot(bot: CharacterBody3D, amount: int) -> void:
 	if remaining <= 0:
 		bots.erase(bot)
 		enemies_defeated += 1
+		credits += 25 if not bot.get_meta("is_boss", false) else 500
+		_update_economy_hud()
 		if bot.get_meta("is_boss", false):
 			boss_defeated = true
 			game_finished = true
