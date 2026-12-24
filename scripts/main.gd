@@ -2007,7 +2007,8 @@ func _update_weather(delta: float) -> void:
 		city_environment.fog_enabled = not OS.has_feature("mobile") and weather_intensity > 0.12
 		city_environment.fog_density = lerpf(0.0011, 0.0032, weather_intensity)
 	if city_sun != null:
-		city_sun.light_energy *= 1.0 - weather_intensity * 0.12
+		var sun_daylight := clampf(sin(day_clock * TAU - PI * 0.5) * 0.82 + 0.28, 0.08, 1.0)
+		city_sun.light_energy = lerpf(0.12, 1.45, sun_daylight) * (1.0 - weather_intensity * 0.12)
 	for road_material in wet_road_materials:
 		if road_material != null:
 			road_material.roughness = lerpf(0.94, 0.24, weather_intensity)
