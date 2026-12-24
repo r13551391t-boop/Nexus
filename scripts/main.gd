@@ -427,12 +427,42 @@ func _create_player() -> void:
 	backpack.material_override = _material(Color(0.055, 0.09, 0.15), 0.35, 0.45)
 	player.add_child(backpack)
 
+	var imported_character := false
 	if ResourceLoader.exists(HERO_MODEL_PATH):
+		_attach_animated_character(player, 0.38, "Man_Idle")
+		imported_character = player.get_node_or_null("ImportedCharacter") != null
+		if imported_character:
+			player_animation = player.get_node("ImportedCharacter").find_children("*", "AnimationPlayer", true, false)[0] if not player.get_node("ImportedCharacter").find_children("*", "AnimationPlayer", true, false).is_empty() else null
+	if imported_character:
 		player_body_mesh.visible = false
 		player_head_mesh.visible = false
 		player_visor_mesh.visible = false
 		backpack.visible = false
-		player_animation = _attach_animated_character(player, 0.38, "Man_Idle")
+	else:
+		# Layered sci-fi armor makes the fallback read as a designed hero, not a capsule.
+		for side in [-1.0, 1.0]:
+			var shoulder := MeshInstance3D.new()
+			var shoulder_mesh := SphereMesh.new()
+			shoulder_mesh.radius = 0.27
+			shoulder_mesh.height = 0.34
+			shoulder.mesh = shoulder_mesh
+			shoulder.position = Vector3(side * 0.43, 1.48, 0.0)
+			shoulder.material_override = _material(Color(0.055, 0.19, 0.27), 0.28, 0.72)
+			player.add_child(shoulder)
+			var forearm := MeshInstance3D.new()
+			var forearm_mesh := BoxMesh.new()
+			forearm_mesh.size = Vector3(0.19, 0.48, 0.22)
+			forearm.mesh = forearm_mesh
+			forearm.position = Vector3(side * 0.43, 0.92, -0.02)
+			forearm.material_override = _material(Color(0.08, 0.13, 0.19), 0.34, 0.6)
+			player.add_child(forearm)
+		var boot := MeshInstance3D.new()
+		var boot_mesh := BoxMesh.new()
+		boot_mesh.size = Vector3(0.34, 0.22, 0.48)
+		boot.mesh = boot_mesh
+		boot.position = Vector3(side * 0.22, 0.12, -0.12)
+		boot.material_override = _material(Color(0.025, 0.04, 0.055), 0.62, 0.32)
+		player.add_child(boot)
 
 	add_child(player)
 
@@ -2522,12 +2552,25 @@ func _create_bots() -> void:
 		head.position.y = 1.88
 		head.material_override = _material(Color(0.15, 0.18, 0.22))
 		bot.add_child(head)
-		body.visible = not ResourceLoader.exists(HERO_MODEL_PATH)
-		head.visible = not ResourceLoader.exists(HERO_MODEL_PATH)
+		var imported_bot := false
 		if ResourceLoader.exists(HERO_MODEL_PATH):
 			var bot_animator := _attach_animated_character(bot, 0.38, "Man_Idle")
+			imported_bot = bot.get_node_or_null("ImportedCharacter") != null
 			if bot_animator != null:
 				bot.set_meta("animation_player", bot_animator)
+		body.visible = not imported_bot
+		head.visible = not imported_bot
+		if not imported_bot:
+			# Distinct armor silhouette and colored shoulder plates for fallback enemies.
+			for side in [-1.0, 1.0]:
+				var armor_pad := MeshInstance3D.new()
+				var pad_mesh := SphereMesh.new()
+				pad_mesh.radius = 0.25
+				pad_mesh.height = 0.28
+				armor_pad.mesh = pad_mesh
+				armor_pad.position = Vector3(side * 0.4, 1.35, 0.0)
+				armor_pad.material_override = _material(Color(0.18, 0.045, 0.04), 0.3, 0.5)
+				bot.add_child(armor_pad)
 		add_child(bot)
 		bots.append(bot)
 
