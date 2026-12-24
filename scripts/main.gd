@@ -1,5 +1,29 @@
 extends Node3D
 
+class NEXUSMiniMap extends Control:
+	var tracked_player: Node3D
+	var tracked_bots: Array = []
+	var redraw_clock := 0.0
+	func _process(delta: float) -> void:
+		redraw_clock -= delta
+		if redraw_clock <= 0.0:
+			redraw_clock = 0.18
+			queue_redraw()
+	func _draw() -> void:
+		var center := size * 0.5
+		draw_circle(center, 67.0, Color(0.015, 0.045, 0.075, 0.88))
+		draw_arc(center, 67.0, 0.0, TAU, 48, Color(0.18, 0.72, 0.9, 0.9), 2.0)
+		if not is_instance_valid(tracked_player):
+			return
+		for enemy in tracked_bots:
+			if not is_instance_valid(enemy):
+				continue
+			var relative: Vector3 = enemy.global_position - tracked_player.global_position
+			var point := center + Vector2(relative.x, relative.z) * 1.25
+			if point.distance_to(center) < 61.0:
+				draw_circle(point, 6.0 if enemy.get_meta("is_boss", false) else 3.6, Color(1.0, 0.22, 0.16))
+		draw_colored_polygon(PackedVector2Array([center + Vector2(0, -7), center + Vector2(5, 5), center + Vector2(0, 2), center + Vector2(-5, 5)]), Color(0.25, 0.95, 1.0))
+
 # NEXUS - 3D exploration build
 # Procedural assets keep the project self-contained and avoid missing-resource errors.
 
@@ -35,6 +59,10 @@ var enemies_defeated := 0
 var combat_wave := 0
 var wave_intermission := 0.0
 var wave_label: Label
+var boss_health_label: Label
+var minimap: NEXUSMiniMap
+var mission_stage := 1
+var boss_defeated := false
 var rng := RandomNumberGenerator.new()
 var player_body_mesh: MeshInstance3D
 var player_head_mesh: MeshInstance3D
@@ -484,9 +512,9 @@ func _on_crystal_collected(body: Node3D, crystal: Area3D) -> void:
 	crystals.erase(crystal)
 	crystal.queue_free()
 	_update_hud()
-	if collected >= TOTAL_CRYSTALS:
-		game_finished = true
-		mission_label.text = "MISSION COMPLETE  //  ALL CRYSTALS FOUND"
+	if collected >= TOTAL_CRYSTALS and mission_stage == 1:
+		mission_stage = 2
+		mission_label.text = "STORY 02 // SIGNAL FOUND - SURVIVE UNTIL WAVE 05"
 
 
 func _create_hud() -> void:
@@ -516,6 +544,26 @@ func _create_hud() -> void:
 	mission_label.add_theme_font_size_override("font_size", 15)
 	mission_label.add_theme_color_override("font_color", Color(0.55, 0.95, 1.0))
 	root.add_child(mission_label)
+	mission_label.text = "STORY 01 // RECOVER ENERGY CORES  %02d/%02d" % [collected, TOTAL_CRYSTALS]
+	minimap = NEXUSMiniMap.new()
+	minimap.position = Vector2(18.0, 118.0)
+	minimap.size = Vector2(140.0, 140.0)
+	minimap.tracked_player = player
+	minimap.tracked_bots = bots
+	minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(minimap)
+	boss_health_label = Label.new()
+	boss_health_label.anchor_left = 0.5
+	boss_health_label.anchor_right = 0.5
+	boss_health_label.offset_left = -155.0
+	boss_health_label.offset_right = 155.0
+	boss_health_label.offset_top = 55.0
+	boss_health_label.offset_bottom = 82.0
+	boss_health_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	boss_health_label.add_theme_font_size_override("font_size", 17)
+	boss_health_label.add_theme_color_override("font_color", Color(1.0, 0.42, 0.25))
+	boss_health_label.visible = false
+	root.add_child(boss_health_label)
 
 	skin_label = Label.new()
 	skin_label.anchor_left = 0.5
@@ -1197,9 +1245,18 @@ func _spawn_shot_tracer(start: Vector3, finish: Vector3) -> void:
 func _damage_bot(bot: CharacterBody3D, amount: int) -> void:
 	var remaining: int = int(bot.get_meta("health", 100)) - amount
 	bot.set_meta("health", remaining)
+	if bot.get_meta("is_boss", false) and boss_health_label != null:
+		boss_health_label.text = "NEXUS WARDEN  //  %04d HP" % maxi(0, remaining)
 	if remaining <= 0:
 		bots.erase(bot)
 		enemies_defeated += 1
+		if bot.get_meta("is_boss", false):
+			boss_defeated = true
+			game_finished = true
+			mission_stage = 3
+			mission_label.text = "STORY COMPLETE // NEXUS WARDEN DEFEATED"
+			if boss_health_label != null:
+				boss_health_label.text = "WARDEN ELIMINATED"
 		_update_wave_hud()
 		_play_bot_animation(bot, "Man_Death")
 		get_tree().create_timer(0.9).timeout.connect(bot.queue_free)
@@ -1263,18 +1320,21 @@ func _update_wave_hud() -> void:
 
 func _spawn_wave_bot(index: int, wave_number: int) -> void:
 	var bot := CharacterBody3D.new()
-	bot.name = "RogueBot_W%d_%d" % [wave_number, index]
-	var is_elite := wave_number % 3 == 0 and index == 0
-	bot.set_meta("health", 100 + (wave_number - 1) * 22 + (100 if is_elite else 0))
+	var is_boss := wave_number == 5 and index == 0
+	bot.name = "NEXUS_WARDEN" if is_boss else "RogueBot_W%d_%d" % [wave_number, index]
+	bot.set_meta("is_boss", is_boss)
+	var is_elite := (wave_number % 3 == 0 and index == 0) or is_boss
+	var enemy_health := 900 if is_boss else 100 + (wave_number - 1) * 22 + (100 if is_elite else 0)
+	bot.set_meta("health", enemy_health)
 	bot.set_meta("attack_timer", 1.0 + float(index) * 0.12)
-	bot.set_meta("move_speed", 2.0 + minf(float(wave_number - 1) * 0.16, 1.4) + (0.35 if is_elite else 0.0))
+	bot.set_meta("move_speed", 1.85 if is_boss else 2.0 + minf(float(wave_number - 1) * 0.16, 1.4) + (0.35 if is_elite else 0.0))
 	var angle := TAU * float(index) / float(maxi(1, 3 + wave_number))
 	var spawn_distance := 23.0 + float(index % 3) * 4.0
 	bot.position = player.global_position + Vector3(cos(angle) * spawn_distance, 0.0, sin(angle) * spawn_distance)
 	var capsule := CollisionShape3D.new()
 	var shape := CapsuleShape3D.new()
-	shape.radius = 0.42 if not is_elite else 0.58
-	shape.height = 1.8 if not is_elite else 2.3
+	shape.radius = 1.05 if is_boss else (0.42 if not is_elite else 0.58)
+	shape.height = 3.8 if is_boss else (1.8 if not is_elite else 2.3)
 	capsule.shape = shape
 	capsule.position.y = shape.height * 0.5
 	bot.add_child(capsule)
@@ -1285,17 +1345,21 @@ func _spawn_wave_bot(index: int, wave_number: int) -> void:
 	body.name = "BodyMesh"
 	body.mesh = body_mesh
 	body.position.y = shape.height * 0.5
-	body.material_override = _material(Color(0.78, 0.16, 0.08) if is_elite else Color(0.62, 0.12, 0.10), 0.34, 0.18)
+	body.material_override = _glow_material(Color(0.55, 0.12, 0.95)) if is_boss else _material(Color(0.78, 0.16, 0.08) if is_elite else Color(0.62, 0.12, 0.10), 0.34, 0.18)
 	body.set_meta("base_material", body.material_override)
 	bot.add_child(body)
 	var head := MeshInstance3D.new()
 	var head_mesh := SphereMesh.new()
-	head_mesh.radius = 0.3 if not is_elite else 0.38
+	head_mesh.radius = 0.62 if is_boss else (0.3 if not is_elite else 0.38)
 	head.mesh = head_mesh
 	head.position.y = shape.height + 0.08
 	head.material_override = _material(Color(0.15, 0.18, 0.22))
 	bot.add_child(head)
-	if ResourceLoader.exists(HERO_MODEL_PATH) and not is_elite:
+	if is_boss:
+		if boss_health_label != null:
+			boss_health_label.visible = true
+			boss_health_label.text = "NEXUS WARDEN  //  %04d HP" % enemy_health
+	elif ResourceLoader.exists(HERO_MODEL_PATH) and not is_elite:
 		body.visible = false
 		head.visible = false
 		var animator := _attach_animated_character(bot, 0.38, "Man_Idle")
@@ -1352,6 +1416,8 @@ func _update_bots(delta: float) -> void:
 		wave_intermission -= delta
 		if wave_intermission <= 0.0:
 			combat_wave += 1
+			if combat_wave == 5 and mission_stage >= 2:
+				mission_label.text = "STORY 03 // DEFEAT THE NEXUS WARDEN"
 			var enemy_count := mini(3 + combat_wave, 10)
 			for i in range(enemy_count):
 				_spawn_wave_bot(i, combat_wave)
