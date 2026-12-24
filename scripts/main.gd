@@ -1021,6 +1021,8 @@ var bots: Array[CharacterBody3D] = []
 var vehicles: Array[Node3D] = []
 var active_vehicle: Node3D
 var driving := false
+var vehicle_speed := 0.0
+var vehicle_steer := 0.0
 var weapon_cooldown := 0.0
 var player_damage_cooldown := 0.0
 var selected_weapon := 0
@@ -1727,8 +1729,11 @@ func _toggle_vehicle() -> void:
 		return
 	if driving:
 		driving = false
+		vehicle_speed = 0.0
+		vehicle_steer = 0.0
 		player.visible = true
 		player.global_position = active_vehicle.global_position + active_vehicle.global_transform.basis.x * 2.2 + Vector3.UP
+		player.velocity = Vector3.ZERO
 		return
 	var nearest: Node3D
 	var nearest_distance := 999.0
@@ -1740,6 +1745,8 @@ func _toggle_vehicle() -> void:
 	if nearest != null and nearest_distance < 5.0:
 		active_vehicle = nearest
 		driving = true
+		vehicle_speed = 0.0
+		vehicle_steer = 0.0
 		player.visible = false
 
 
@@ -1748,9 +1755,17 @@ func _drive_vehicle(delta: float) -> void:
 		driving = false
 		return
 	var input_dir := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-	if absf(input_dir.x) + absf(input_dir.y) > 0.01:
-		active_vehicle.rotate_y(-input_dir.x * delta * 1.5)
-		var forward := -active_vehicle.global_transform.basis.z
-		active_vehicle.global_position += forward * (-input_dir.y) * delta * 13.0
-	camera.global_position = camera.global_position.lerp(active_vehicle.global_position + Vector3(0.0, 6.0, 10.0), clampf(delta * 4.0, 0.0, 1.0))
-	camera.look_at(active_vehicle.global_position + Vector3(0.0, 1.0, 0.0), Vector3.UP)
+	var throttle := -input_dir.y
+	var target_speed := throttle * 25.0
+	var acceleration := 17.0 if absf(throttle) > 0.05 else 8.5
+	vehicle_speed = move_toward(vehicle_speed, target_speed, acceleration * delta)
+	var steer_target := input_dir.x
+	vehicle_steer = move_toward(vehicle_steer, steer_target, delta * 3.8)
+	var speed_factor := clampf(absf(vehicle_speed) / 7.0, 0.18, 1.0)
+	active_vehicle.rotate_y(-vehicle_steer * delta * 1.65 * speed_factor * signf(vehicle_speed if absf(vehicle_speed) > 0.1 else 1.0))
+	var forward := -active_vehicle.global_transform.basis.z
+	active_vehicle.global_position += forward * vehicle_speed * delta
+	var camera_offset := active_vehicle.global_transform.basis.z * 9.5 + Vector3.UP * 5.0
+	var desired_camera := active_vehicle.global_position + camera_offset
+	camera.global_position = camera.global_position.lerp(desired_camera, clampf(delta * 3.2, 0.0, 1.0))
+	camera.look_at(active_vehicle.global_position + Vector3(0.0, 1.1, 0.0), Vector3.UP)
