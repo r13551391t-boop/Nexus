@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 permissions:
@@ -114,9 +114,19 @@ jobs:
 
           test -s build/NEXUS.apk
 
+      - name: Enable KVM for Android emulator
+        run: |
+          set -euo pipefail
+          if [[ -e /dev/kvm ]]; then
+            sudo chmod 666 /dev/kvm
+            ls -l /dev/kvm
+            test -r /dev/kvm && test -w /dev/kvm
+          else
+            echo "ERROR: /dev/kvm is not available on this GitHub runner. Android Emulator 37+ requires hardware acceleration for x86_64 images."
+            exit 1
+          fi
+
       - name: Install and launch on Android emulator
-        env:
-          ANDROID_I_WANT_MY_TCG: "yes"
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 30
@@ -124,7 +134,7 @@ jobs:
           arch: x86_64
           profile: pixel_2
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
-          disable-linux-hw-accel: false
+          disable-linux-hw-accel: auto
           disable-animations: true
           script: |
             set -euo pipefail
