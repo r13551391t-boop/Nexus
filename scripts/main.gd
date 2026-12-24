@@ -1999,9 +1999,15 @@ func _update_weather(delta: float) -> void:
 		if is_instance_valid(player):
 			weather_particles.global_position = player.global_position + Vector3(0.0, 13.0, 0.0)
 	if city_environment != null:
-		city_environment.ambient_light_energy = lerpf(city_environment.ambient_light_energy, (0.82 if not weather_is_raining else 0.58), delta * 0.35)
+		# Blend rain into the day/night lighting instead of overwriting its current brightness.
+		var daylight := clampf(sin(day_clock * TAU - PI * 0.5) * 0.82 + 0.28, 0.08, 1.0)
+		var clear_ambient := lerpf(0.28, 0.82, daylight)
+		var rainy_ambient := lerpf(0.20, 0.58, daylight)
+		city_environment.ambient_light_energy = lerpf(clear_ambient, rainy_ambient, weather_intensity)
 		city_environment.fog_enabled = not OS.has_feature("mobile") and weather_intensity > 0.12
 		city_environment.fog_density = lerpf(0.0011, 0.0032, weather_intensity)
+	if city_sun != null:
+		city_sun.light_energy *= 1.0 - weather_intensity * 0.12
 	for road_material in wet_road_materials:
 		if road_material != null:
 			road_material.roughness = lerpf(0.94, 0.24, weather_intensity)
