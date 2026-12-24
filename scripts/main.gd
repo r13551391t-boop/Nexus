@@ -432,7 +432,9 @@ func _create_player() -> void:
 		_attach_animated_character(player, 0.38, "Man_Idle")
 		imported_character = player.get_node_or_null("ImportedCharacter") != null
 		if imported_character:
-			player_animation = player.get_node("ImportedCharacter").find_children("*", "AnimationPlayer", true, false)[0] if not player.get_node("ImportedCharacter").find_children("*", "AnimationPlayer", true, false).is_empty() else null
+			var imported_animators := player.get_node("ImportedCharacter").find_children("*", "AnimationPlayer", true, false)
+			if not imported_animators.is_empty():
+				player_animation = imported_animators[0] as AnimationPlayer
 	if imported_character:
 		player_body_mesh.visible = false
 		player_head_mesh.visible = false
