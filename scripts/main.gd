@@ -36,6 +36,12 @@ var player_body_mesh: MeshInstance3D
 var player_head_mesh: MeshInstance3D
 var player_visor_mesh: MeshInstance3D
 var player_animation: AnimationPlayer
+var camera_yaw := 0.0
+var camera_pitch := 0.48
+var camera_look_sensitivity := 0.006
+var crosshair_label: Label
+var shot_feedback_timer := 0.0
+var hit_flash_timer := 0.0
 const HERO_MODEL_PATH := "res://assets/characters/male_casual.glb"
 const SPORT_CAR_PATHS := [
 	"res://assets/vehicles/sports_car.glb",
@@ -136,7 +142,7 @@ func _create_environment() -> void:
 	environment.ambient_light_color = Color(0.55, 0.68, 0.82)
 	environment.ambient_light_energy = 0.75
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	environment.fog_enabled = true
+	environment.fog_enabled = not OS.has_feature("mobile")
 	environment.fog_light_color = Color(0.36, 0.49, 0.57)
 	environment.fog_density = 0.0011
 	world_environment.environment = environment
@@ -145,7 +151,7 @@ func _create_environment() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
 	sun.light_energy = 1.35
-	sun.shadow_enabled = true
+	sun.shadow_enabled = not OS.has_feature("mobile")
 	add_child(sun)
 
 
@@ -338,15 +344,39 @@ func _process(delta: float) -> void:
 	if player == null or camera == null:
 		return
 	var follow_target := active_vehicle if driving and active_vehicle != null else player
-	var target_position := follow_target.global_position + Vector3(0.0, 6.5, 10.5)
-	camera.global_position = camera.global_position.lerp(target_position, clampf(delta * 4.5, 0.0, 1.0))
-	camera.look_at(follow_target.global_position + Vector3(0.0, 1.0, 0.0), Vector3.UP)
+	var camera_distance := 10.5 if not driving else 14.0
+	var horizontal_offset := Vector3(sin(camera_yaw) * camera_distance, 0.0, cos(camera_yaw) * camera_distance)
+	var target_position := follow_target.global_position + horizontal_offset + Vector3(0.0, 6.5, 0.0)
+	camera.global_position = camera.global_position.lerp(target_position, clampf(delta * 5.5, 0.0, 1.0))
+	camera.look_at(follow_target.global_position + Vector3(0.0, 1.2, 0.0), Vector3.UP)
+	if shot_feedback_timer > 0.0:
+		shot_feedback_timer = maxf(0.0, shot_feedback_timer - delta)
+	if hit_flash_timer > 0.0:
+		hit_flash_timer = maxf(0.0, hit_flash_timer - delta)
+		if crosshair_label != null:
+			crosshair_label.add_theme_color_override("font_color", Color(1.0, 0.22, 0.18) if hit_flash_timer > 0.0 else Color(0.85, 0.96, 1.0))
 	for crystal in crystals:
 		if is_instance_valid(crystal):
 			crystal.rotate_y(delta * 1.4)
 	for pickup in supply_pickups:
 		if is_instance_valid(pickup):
 			pickup.rotate_y(delta * 1.8)
+
+
+
+
+func _input(event: InputEvent) -> void:
+	# Drag on the open right side of the screen to orbit the third-person camera.
+	if event is InputEventScreenDrag:
+		var drag := event as InputEventScreenDrag
+		var viewport_size := get_viewport().get_visible_rect().size
+		if drag.position.x > viewport_size.x * 0.38 and drag.position.y < viewport_size.y * 0.78:
+			camera_yaw -= drag.relative.x * camera_look_sensitivity
+			camera_pitch = clampf(camera_pitch + drag.relative.y * 0.0025, 0.20, 0.78)
+	elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+		var motion := event as InputEventMouseMotion
+		camera_yaw -= motion.relative.x * camera_look_sensitivity
+		camera_pitch = clampf(camera_pitch + motion.relative.y * 0.0025, 0.20, 0.78)
 
 
 func _physics_process(delta: float) -> void:
@@ -528,6 +558,21 @@ func _create_hud() -> void:
 	health_label.add_theme_font_size_override("font_size", 16)
 	health_label.add_theme_color_override("font_color", Color(1.0, 0.42, 0.36))
 	root.add_child(health_label)
+	crosshair_label = Label.new()
+	crosshair_label.text = "+"
+	crosshair_label.anchor_left = 0.5
+	crosshair_label.anchor_right = 0.5
+	crosshair_label.anchor_top = 0.5
+	crosshair_label.anchor_bottom = 0.5
+	crosshair_label.offset_left = -12.0
+	crosshair_label.offset_right = 12.0
+	crosshair_label.offset_top = -20.0
+	crosshair_label.offset_bottom = 20.0
+	crosshair_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	crosshair_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	crosshair_label.add_theme_font_size_override("font_size", 32)
+	crosshair_label.add_theme_color_override("font_color", Color(0.85, 0.96, 1.0))
+	root.add_child(crosshair_label)
 	_create_skin_button(root, "SKIN  ◀", 0.5, -118.0, -60.0, -20.0, -5.0)
 	_create_skin_button(root, "SKIN  ▶", 0.5, 60.0, 118.0, -20.0, -5.0)
 
@@ -1108,12 +1153,31 @@ func _fire_weapon() -> void:
 	var query := PhysicsRayQueryParameters3D.create(origin, origin + direction * 65.0)
 	query.exclude = [player.get_rid()]
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	var endpoint: Vector3 = hit.get("position", origin + direction * 65.0)
+	_spawn_shot_tracer(origin, endpoint)
 	if not hit.is_empty():
 		var target: Object = hit.get("collider")
 		if target is CharacterBody3D and bots.has(target):
 			_damage_bot(target as CharacterBody3D, weapon_damage[selected_weapon])
+			hit_flash_timer = 0.16
+			if crosshair_label != null:
+				crosshair_label.add_theme_color_override("font_color", Color(1.0, 0.2, 0.14))
 	_update_combat_hud()
 
+
+func _spawn_shot_tracer(start: Vector3, finish: Vector3) -> void:
+	var distance := start.distance_to(finish)
+	if distance < 0.1:
+		return
+	var tracer := MeshInstance3D.new()
+	var beam := BoxMesh.new()
+	beam.size = Vector3(0.035, 0.035, distance)
+	tracer.mesh = beam
+	tracer.material_override = _glow_material(Color(0.22, 0.82, 1.0))
+	tracer.global_position = (start + finish) * 0.5
+	tracer.look_at(finish, Vector3.UP)
+	add_child(tracer)
+	get_tree().create_timer(0.075).timeout.connect(tracer.queue_free)
 
 func _damage_bot(bot: CharacterBody3D, amount: int) -> void:
 	var remaining: int = int(bot.get_meta("health", 100)) - amount
