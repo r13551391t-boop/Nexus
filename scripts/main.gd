@@ -87,6 +87,7 @@ var startup_stage := "Starting script"
 var startup_overlay: Label
 var city_environment: Environment
 var city_sun: DirectionalLight3D
+var city_sky_material: ProceduralSkyMaterial
 var day_clock := 0.28
 var day_cycle_enabled := true
 var pedestrians: Array[Node3D] = []
@@ -235,6 +236,7 @@ func _create_environment() -> void:
 	environment.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
 	var sky_mat := ProceduralSkyMaterial.new()
+	city_sky_material = sky_mat
 	sky_mat.sky_top_color = Color(0.035, 0.075, 0.16)
 	sky_mat.sky_horizon_color = Color(0.28, 0.48, 0.62)
 	sky_mat.ground_bottom_color = Color(0.035, 0.055, 0.07)
@@ -245,6 +247,16 @@ func _create_environment() -> void:
 	environment.ambient_light_color = Color(0.55, 0.68, 0.82)
 	environment.ambient_light_energy = 0.75
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	# Subtle HDR bloom and color grading improve emissive signs, windows and vehicle lights.
+	environment.glow_enabled = true
+	environment.glow_intensity = 0.42
+	environment.glow_strength = 0.72
+	environment.glow_bloom = 0.06
+	environment.glow_hdr_threshold = 1.25
+	environment.adjustments_enabled = true
+	environment.adjustment_brightness = 1.02
+	environment.adjustment_contrast = 1.08
+	environment.adjustment_saturation = 1.12
 	environment.fog_enabled = not OS.has_feature("mobile")
 	environment.fog_light_color = Color(0.36, 0.49, 0.57)
 	environment.fog_density = 0.0011
@@ -1301,6 +1313,11 @@ func _update_day_night(delta: float) -> void:
 	if city_environment != null:
 		city_environment.ambient_light_color = Color(0.055, 0.09, 0.18).lerp(Color(0.56, 0.68, 0.82), daylight)
 		city_environment.ambient_light_energy = lerpf(0.28, 0.82, daylight)
+	if city_sky_material != null:
+		city_sky_material.sky_top_color = Color(0.008, 0.018, 0.07).lerp(Color(0.10, 0.34, 0.62), daylight)
+		city_sky_material.sky_horizon_color = Color(0.18, 0.12, 0.22).lerp(Color(0.60, 0.72, 0.78), daylight)
+		city_sky_material.ground_bottom_color = Color(0.012, 0.018, 0.035).lerp(Color(0.08, 0.12, 0.12), daylight)
+		city_sky_material.ground_horizon_color = Color(0.12, 0.10, 0.16).lerp(Color(0.28, 0.36, 0.32), daylight)
 
 
 func _create_pedestrians() -> void:
