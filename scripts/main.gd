@@ -1702,6 +1702,9 @@ func _create_police_car() -> void:
 	police_car = _make_car(1)
 	police_car.name = "NEXUS_POLICE_PURSUIT"
 	police_car.scale = Vector3.ONE * 1.02
+	var pursuit_target: Node3D = active_vehicle if driving and active_vehicle != null else player
+	if pursuit_target != null:
+		police_car.position = pursuit_target.global_position + Vector3(42.0, 0.0, 42.0)
 	var lightbar := Node3D.new()
 	lightbar.name = "PoliceLightbar"
 	lightbar.position = Vector3(0.0, 1.92, -0.12)
