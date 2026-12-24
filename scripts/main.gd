@@ -1359,7 +1359,7 @@ var vehicle_smoke: CPUParticles3D
 var vehicle_fire: CPUParticles3D
 var vehicle_damage_label
 var garage_marker: Node3D
-var garage_hint_label: Label: Label
+var garage_hint_label: Label
 var weapon_cooldown := 0.0
 var player_damage_cooldown := 0.0
 var selected_weapon := 0
