@@ -167,6 +167,7 @@ func _ready() -> void:
 	_update_wave_hud()
 	_apply_weapon_upgrades()
 	startup_complete = true
+	startup_elapsed = 0.0
 	print("NEXUS_STARTUP_COMPLETE")
 	if startup_overlay != null:
 		startup_overlay.text = "NEXUS DIAGNOSTIC // STARTUP COMPLETE\\n3D scene initialized. Report whether this text appears."
@@ -438,11 +439,12 @@ func _create_camera() -> void:
 
 
 func _process(delta: float) -> void:
-	if not startup_complete:
-		startup_elapsed += delta
-		if startup_elapsed >= 2.0 and startup_overlay != null:
-			startup_overlay.visible = true
-			startup_overlay.text = "NEXUS STARTUP CHECK\\nLast completed step: " + startup_stage + "\\nIf this remains visible, startup stopped here."
+	startup_elapsed += delta
+	if not startup_complete and startup_elapsed >= 2.0 and startup_overlay != null:
+		startup_overlay.visible = true
+		startup_overlay.text = "NEXUS STARTUP CHECK\\nLast completed step: " + startup_stage + "\\nIf this remains visible, startup stopped here."
+	elif startup_complete and startup_elapsed >= 4.0 and startup_overlay != null:
+		startup_overlay.visible = false
 	if player == null or camera == null:
 		return
 	var follow_target := active_vehicle if driving and active_vehicle != null else player
