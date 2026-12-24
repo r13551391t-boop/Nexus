@@ -534,7 +534,8 @@ func _physics_process(delta: float) -> void:
 	if player == null or game_finished or menu_open:
 		return
 	if Input.is_action_just_pressed("interact"):
-		_toggle_vehicle()
+		if not _try_garage_repair():
+			_toggle_vehicle()
 	if driving:
 		_drive_vehicle(delta)
 		_update_bots(delta)
@@ -664,6 +665,12 @@ func _create_hud() -> void:
 	vehicle_damage_label.add_theme_color_override("font_color", Color(0.35, 1.0, 0.72))
 	vehicle_damage_label.text = "VEHICLE // --"
 	root.add_child(vehicle_damage_label)
+	garage_hint_label = Label.new()
+	garage_hint_label.position = Vector2(26.0, 132.0)
+	garage_hint_label.add_theme_font_size_override("font_size", 13)
+	garage_hint_label.add_theme_color_override("font_color", Color(0.25, 0.9, 1.0))
+	garage_hint_label.text = "NEXUS GARAGE // PRESS INTERACT TO REPAIR NEAR THE BLUE BAY"
+	root.add_child(garage_hint_label)
 	mission_label = Label.new()
 	mission_label.position = Vector2(26.0, 82.0)
 	mission_label.add_theme_font_size_override("font_size", 15)
@@ -1124,7 +1131,10 @@ var vehicle_speed := 0.0
 var vehicle_steer := 0.0
 var vehicle_impact_cooldown := 0.0
 var vehicle_smoke: CPUParticles3D
-var vehicle_damage_label: Label
+var vehicle_fire: CPUParticles3D
+var vehicle_damage_label
+var garage_marker: Node3D
+var garage_hint_label: Label: Label
 var weapon_cooldown := 0.0
 var player_damage_cooldown := 0.0
 var selected_weapon := 0
@@ -1153,6 +1163,7 @@ func _create_city() -> void:
 			var pos := Vector3(float(x) * 34.0 + 15.0, 0.0, float(z) * 34.0 + 15.0)
 			_create_building(pos, rng.randi_range(9, 19), rng.randi_range(12, 34), rng.randi_range(9, 18), rng.randi_range(0, 3))
 	_create_city_details()
+	_create_repair_garage()
 	_create_traffic_signals()
 	_create_outer_district()
 	_create_neighborhood_parks()
@@ -2660,6 +2671,7 @@ func _toggle_vehicle() -> void:
 	if nearest != null and nearest_distance < 5.0:
 		active_vehicle = nearest
 		vehicle_smoke = null
+		vehicle_fire = null
 		if vehicle_damage_label != null:
 			vehicle_damage_label.text = "VEHICLE // 100%"
 		driving = true
@@ -2712,8 +2724,31 @@ func _apply_vehicle_impact(damage: int) -> void:
 		vehicle_speed = 0.0
 		if vehicle_smoke != null and is_instance_valid(vehicle_smoke):
 			vehicle_smoke.emitting = true
+		if vehicle_fire == null or not is_instance_valid(vehicle_fire):
+			vehicle_fire = CPUParticles3D.new()
+			vehicle_fire.name = "VehicleEngineFire"
+			vehicle_fire.position = Vector3(0.0, 1.0, 0.8)
+			vehicle_fire.amount = 36
+			vehicle_fire.lifetime = 0.75
+			vehicle_fire.emitting = true
+			vehicle_fire.direction = Vector3(0.0, 1.0, 0.0)
+			vehicle_fire.spread = 24.0
+			vehicle_fire.gravity = Vector3(0.0, -0.8, 0.0)
+			vehicle_fire.initial_velocity_min = 0.5
+			vehicle_fire.initial_velocity_max = 2.2
+			vehicle_fire.scale_amount_min = 0.16
+			vehicle_fire.scale_amount_max = 0.5
+			var flame_mat := ParticleProcessMaterial.new()
+			flame_mat.color = Color(1.0, 0.28, 0.025, 0.9)
+			vehicle_fire.process_material = flame_mat
+			var flame_mesh := SphereMesh.new()
+			flame_mesh.radius = 0.18
+			flame_mesh.height = 0.36
+			vehicle_fire.draw_pass_1 = flame_mesh
+			active_vehicle.add_child(vehicle_fire)
+		_create_vehicle_explosion(active_vehicle)
 		if vehicle_damage_label != null:
-			vehicle_damage_label.text = "VEHICLE // DISABLED - EXIT TO CONTINUE"
+			vehicle_damage_label.text = "VEHICLE // DESTROYED - EXIT TO CONTINUE"
 
 
 func _check_vehicle_collision(next_position: Vector3) -> bool:
@@ -2738,6 +2773,121 @@ func _check_vehicle_collision(next_position: Vector3) -> bool:
 		if Vector2(next_position.x, next_position.z).distance_to(Vector2(other.global_position.x, other.global_position.z)) < 2.3:
 			return true
 	return false
+
+
+func _create_repair_garage() -> void:
+	garage_marker = Node3D.new()
+	garage_marker.name = "NEXUS_REPAIR_GARAGE"
+	garage_marker.position = Vector3(-23.0, 0.0, -23.0)
+	add_child(garage_marker)
+	var pad := MeshInstance3D.new()
+	var pad_mesh := CylinderMesh.new()
+	pad_mesh.top_radius = 5.2
+	pad_mesh.bottom_radius = 5.2
+	pad_mesh.height = 0.12
+	pad.mesh = pad_mesh
+	pad.position.y = 0.08
+	pad.material_override = _material(Color(0.035, 0.13, 0.18), 0.42, 0.62)
+	garage_marker.add_child(pad)
+	var ring := MeshInstance3D.new()
+	var ring_mesh := TorusMesh.new()
+	ring_mesh.inner_radius = 4.25
+	ring_mesh.outer_radius = 4.55
+	ring.mesh = ring_mesh
+	ring.position.y = 0.22
+	ring.material_override = _glow_material(Color(0.12, 0.92, 1.0))
+	garage_marker.add_child(ring)
+	for side in range(4):
+		var post := MeshInstance3D.new()
+		var post_mesh := BoxMesh.new()
+		post_mesh.size = Vector3(0.18, 3.2, 0.18)
+		post.mesh = post_mesh
+		var angle := float(side) * PI * 0.5
+		post.position = Vector3(cos(angle) * 4.0, 1.6, sin(angle) * 4.0)
+		post.material_override = _glow_material(Color(0.1, 0.75, 1.0))
+		garage_marker.add_child(post)
+
+
+func _try_garage_repair() -> bool:
+	if garage_marker == null or player == null:
+		return false
+	var subject: Node3D = active_vehicle if driving and active_vehicle != null else player
+	if subject.global_position.distance_to(garage_marker.global_position) > 7.0:
+		return false
+	if not driving or active_vehicle == null:
+		if garage_hint_label != null:
+			garage_hint_label.text = "GARAGE // ENTER A VEHICLE TO REPAIR"
+		return true
+	var hp := int(active_vehicle.get_meta("vehicle_health", 100))
+	if hp >= 100:
+		if garage_hint_label != null:
+			garage_hint_label.text = "GARAGE // VEHICLE CONDITION: 100%"
+		return true
+	var repair_cost := 50
+	if credits < repair_cost:
+		if garage_hint_label != null:
+			garage_hint_label.text = "GARAGE // REPAIR COST: 50 CREDITS"
+		return true
+	credits -= repair_cost
+	active_vehicle.set_meta("vehicle_health", 100)
+	active_vehicle.set_meta("exploded", false)
+	vehicle_speed = 0.0
+	if vehicle_smoke != null and is_instance_valid(vehicle_smoke):
+		vehicle_smoke.emitting = false
+	if vehicle_fire != null and is_instance_valid(vehicle_fire):
+		vehicle_fire.emitting = false
+	if vehicle_damage_label != null:
+		vehicle_damage_label.text = "VEHICLE // 100%  - REPAIRED"
+		vehicle_damage_label.modulate = Color(0.35, 1.0, 0.55)
+	if credits_label != null:
+		credits_label.text = "CREDITS // %d" % credits
+	if garage_hint_label != null:
+		garage_hint_label.text = "GARAGE // REPAIRS COMPLETE  -50 CR"
+	return true
+
+
+func _create_vehicle_explosion(vehicle: Node3D) -> void:
+	if vehicle.get_meta("exploded", false):
+		return
+	vehicle.set_meta("exploded", true)
+	var blast := Node3D.new()
+	blast.name = "VehicleExplosion"
+	blast.global_position = vehicle.global_position + Vector3.UP * 0.9
+	add_child(blast)
+	var flash := MeshInstance3D.new()
+	var flash_mesh := SphereMesh.new()
+	flash_mesh.radius = 1.8
+	flash_mesh.height = 3.6
+	flash.mesh = flash_mesh
+	flash.material_override = _glow_material(Color(1.0, 0.42, 0.08, 0.88))
+	blast.add_child(flash)
+	var particles := CPUParticles3D.new()
+	particles.amount = 72
+	particles.lifetime = 1.1
+	particles.one_shot = true
+	particles.explosiveness = 0.96
+	particles.emitting = true
+	particles.direction = Vector3.UP
+	particles.spread = 180.0
+	particles.gravity = Vector3(0.0, -5.5, 0.0)
+	particles.initial_velocity_min = 3.0
+	particles.initial_velocity_max = 9.0
+	particles.scale_amount_min = 0.12
+	particles.scale_amount_max = 0.42
+	var fire_mat := ParticleProcessMaterial.new()
+	fire_mat.color = Color(1.0, 0.34, 0.045, 0.95)
+	particles.process_material = fire_mat
+	var ember_mesh := SphereMesh.new()
+	ember_mesh.radius = 0.16
+	ember_mesh.height = 0.32
+	particles.draw_pass_1 = ember_mesh
+	blast.add_child(particles)
+	var cleanup := Timer.new()
+	cleanup.one_shot = true
+	cleanup.wait_time = 2.0
+	blast.add_child(cleanup)
+	cleanup.timeout.connect(blast.queue_free)
+	cleanup.start()
 
 
 func _drive_vehicle(delta: float) -> void:
