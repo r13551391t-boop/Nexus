@@ -56,6 +56,23 @@ jobs:
           curl -L --fail --retry 3 "https://huggingface.co/datasets/codepawl/quaternius-glb/resolve/main/engine/animatedmen__Male_Casual/animatedmen__Male_Casual.glb?download=true" -o assets/characters/male_casual.glb
           test -s assets/characters/male_casual.glb
 
+      - name: Download CC0 vehicle and city assets
+        run: |
+          set -euo pipefail
+          mkdir -p assets/vehicles assets/buildings
+          BASE="https://huggingface.co/datasets/codepawl/quaternius-glb/resolve/main/engine"
+          curl -L --fail --retry 3 "$BASE/cars__SportsCar/cars__SportsCar.glb?download=true" -o assets/vehicles/sports_car.glb
+          curl -L --fail --retry 3 "$BASE/cars__SportsCar2/cars__SportsCar2.glb?download=true" -o assets/vehicles/sports_car_2.glb
+          curl -L --fail --retry 3 "$BASE/cars__NormalCar1/cars__NormalCar1.glb?download=true" -o assets/vehicles/normal_car_1.glb
+          curl -L --fail --retry 3 "$BASE/cars__SUV/cars__SUV.glb?download=true" -o assets/vehicles/suv.glb
+          curl -L --fail --retry 3 "$BASE/buildings__Building2_Large/buildings__Building2_Large.glb?download=true" -o assets/buildings/building_2_large.glb
+          curl -L --fail --retry 3 "$BASE/buildings__Building3_Big/buildings__Building3_Big.glb?download=true" -o assets/buildings/building_3_big.glb
+          curl -L --fail --retry 3 "$BASE/buildings__Building3_Small/buildings__Building3_Small.glb?download=true" -o assets/buildings/building_3_small.glb
+          curl -L --fail --retry 3 "$BASE/buildings__Building4/buildings__Building4.glb?download=true" -o assets/buildings/building_4.glb
+          curl -L --fail --retry 3 "$BASE/buildings__House1/buildings__House1.glb?download=true" -o assets/buildings/house_1.glb
+          curl -L --fail --retry 3 "$BASE/buildings__House2/buildings__House2.glb?download=true" -o assets/buildings/house_2.glb
+          find assets/vehicles assets/buildings -type f -size +0c | wc -l | grep -qx 10
+
       - name: Import NEXUS project
         run: |
           godot --headless --editor --path . --import
