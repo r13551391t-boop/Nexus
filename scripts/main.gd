@@ -2304,10 +2304,12 @@ func _update_police_response(delta: float) -> void:
 		to_target.y = 0.0
 		var distance := to_target.length()
 		if distance > 0.1:
-			var speed := 7.5 + float(wanted_level) * 1.1
-			police_car.global_position += to_target.normalized() * minf(distance, speed * delta)
+			var desired_yaw := atan2(-to_target.x, -to_target.z)
+			police_car.rotation.y = lerp_angle(police_car.rotation.y, desired_yaw, clampf(delta * (1.8 + float(wanted_level) * 0.22), 0.0, 1.0))
+			var chase_speed := 9.0 + float(wanted_level) * 2.0
+			if distance > 2.8:
+				police_car.global_position += -police_car.global_transform.basis.z * minf(distance, chase_speed * delta)
 			police_car.global_position.y = 0.0
-			police_car.look_at(Vector3(target.global_position.x, police_car.global_position.y, target.global_position.z), Vector3.UP)
 		police_siren_timer += delta
 		var flash_red := fposmod(police_siren_timer, 0.42) < 0.21
 		if police_red_lamp != null:
@@ -2653,21 +2655,27 @@ func _toggle_vehicle() -> void:
 
 
 func _drive_vehicle(delta: float) -> void:
-	if active_vehicle == null:
+	if active_vehicle == null or not is_instance_valid(active_vehicle):
 		driving = false
 		return
 	var input_dir := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var throttle := -input_dir.y
-	var target_speed := throttle * 25.0
-	var acceleration := 17.0 if absf(throttle) > 0.05 else 8.5
+	var handbrake := Input.is_action_pressed("jump")
+	var target_speed := throttle * (32.0 if throttle >= 0.0 else 11.0)
+	var acceleration := 21.0 if absf(throttle) > 0.05 else 6.0
+	if handbrake:
+		acceleration = 31.0
+		target_speed = 0.0
 	vehicle_speed = move_toward(vehicle_speed, target_speed, acceleration * delta)
-	var steer_target := input_dir.x
-	vehicle_steer = move_toward(vehicle_steer, steer_target, delta * 3.8)
-	var speed_factor := clampf(absf(vehicle_speed) / 7.0, 0.18, 1.0)
-	active_vehicle.rotate_y(-vehicle_steer * delta * 1.65 * speed_factor * signf(vehicle_speed if absf(vehicle_speed) > 0.1 else 1.0))
+	vehicle_steer = move_toward(vehicle_steer, input_dir.x, delta * (5.2 if handbrake else 3.8))
+	var speed_factor := clampf(absf(vehicle_speed) / 8.0, 0.12, 1.0)
+	var drift_factor := 1.55 if handbrake else 1.0
+	active_vehicle.rotate_y(-vehicle_steer * delta * 1.72 * speed_factor * drift_factor * signf(vehicle_speed if absf(vehicle_speed) > 0.1 else 1.0))
 	var forward := -active_vehicle.global_transform.basis.z
 	active_vehicle.global_position += forward * vehicle_speed * delta
-	var camera_offset := active_vehicle.global_transform.basis.z * 9.5 + Vector3.UP * 5.0
+	if handbrake and absf(vehicle_speed) > 5.0:
+		active_vehicle.global_position += active_vehicle.global_transform.basis.x * vehicle_steer * 2.2 * delta
+	var camera_offset := active_vehicle.global_transform.basis.z * 10.5 + Vector3.UP * 5.2
 	var desired_camera := active_vehicle.global_position + camera_offset
-	camera.global_position = camera.global_position.lerp(desired_camera, clampf(delta * 3.2, 0.0, 1.0))
+	camera.global_position = camera.global_position.lerp(desired_camera, clampf(delta * 3.6, 0.0, 1.0))
 	camera.look_at(active_vehicle.global_position + Vector3(0.0, 1.1, 0.0), Vector3.UP)
