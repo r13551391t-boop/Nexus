@@ -704,6 +704,49 @@ func _make_car(index: int) -> Node3D:
 		lamp.position = Vector3(side * 0.62, 0.82, -2.08)
 		lamp.material_override = light_mat
 		car.add_child(lamp)
+
+		var tail := MeshInstance3D.new()
+		var tail_mesh := BoxMesh.new()
+		tail_mesh.size = Vector3(0.38, 0.14, 0.08)
+		tail.mesh = tail_mesh
+		tail.position = Vector3(side * 0.62, 0.82, 2.08)
+		tail.material_override = _glow_material(Color(1.0, 0.035, 0.02))
+		car.add_child(tail)
+
+		var side_window := MeshInstance3D.new()
+		var window_mesh := BoxMesh.new()
+		window_mesh.size = Vector3(0.055, 0.42, 1.45)
+		side_window.mesh = window_mesh
+		side_window.position = Vector3(side * 0.79, 1.39, -0.12)
+		side_window.material_override = _material(Color(0.025, 0.12, 0.18), 0.12, 0.7)
+		car.add_child(side_window)
+
+		var hub := MeshInstance3D.new()
+		var hub_mesh := CylinderMesh.new()
+		hub_mesh.top_radius = 0.19
+		hub_mesh.bottom_radius = 0.19
+		hub_mesh.height = 0.30
+		hub.mesh = hub_mesh
+		hub.rotation.z = PI * 0.5
+		hub.position = Vector3(side * 1.04, 0.48, -1.35)
+		hub.material_override = _material(Color(0.48, 0.58, 0.66), 0.2, 0.85)
+		car.add_child(hub)
+
+	var front_bumper := MeshInstance3D.new()
+	var bumper_mesh := BoxMesh.new()
+	bumper_mesh.size = Vector3(1.9, 0.18, 0.16)
+	front_bumper.mesh = bumper_mesh
+	front_bumper.position = Vector3(0.0, 0.48, -2.12)
+	front_bumper.material_override = _material(Color(0.035, 0.045, 0.055), 0.45, 0.7)
+	car.add_child(front_bumper)
+
+	var spoiler := MeshInstance3D.new()
+	var spoiler_mesh := BoxMesh.new()
+	spoiler_mesh.size = Vector3(1.65, 0.09, 0.28)
+	spoiler.mesh = spoiler_mesh
+	spoiler.position = Vector3(0.0, 1.78, 1.02)
+	spoiler.material_override = paint
+	car.add_child(spoiler)
 	return car
 
 
@@ -737,7 +780,9 @@ func _create_bots() -> void:
 		body.visible = not ResourceLoader.exists(HERO_MODEL_PATH)
 		head.visible = not ResourceLoader.exists(HERO_MODEL_PATH)
 		if ResourceLoader.exists(HERO_MODEL_PATH):
-			_attach_animated_character(bot, 0.38, "Man_Idle")
+			var bot_animator := _attach_animated_character(bot, 0.38, "Man_Idle")
+			if bot_animator != null:
+				bot.set_meta("animation_player", bot_animator)
 		add_child(bot)
 		bots.append(bot)
 
@@ -778,7 +823,8 @@ func _fire_weapon() -> void:
 		if target is CharacterBody3D and bots.has(target):
 			var bot := target as CharacterBody3D
 			bots.erase(bot)
-			bot.queue_free()
+			_play_bot_animation(bot, "Man_Death")
+			get_tree().create_timer(0.9).timeout.connect(bot.queue_free)
 	if weapon_label != null:
 		weapon_label.text = "PULSE RIFLE  //  AMMO %03d" % ammo
 
@@ -793,6 +839,7 @@ func _update_bots(delta: float) -> void:
 		to_player.y = 0.0
 		if to_player.length() < 28.0 and to_player.length() > 2.2:
 			var direction := to_player.normalized()
+			_play_bot_animation(bot, "Man_Run")
 			bot.velocity.x = direction.x * 2.0
 			bot.velocity.z = direction.z * 2.0
 			bot.rotation.y = atan2(-direction.x, -direction.z)
@@ -802,9 +849,19 @@ func _update_bots(delta: float) -> void:
 				bot.velocity.y = 0.0
 			bot.move_and_slide()
 		else:
+			_play_bot_animation(bot, "Man_Idle")
 			bot.velocity.x = move_toward(bot.velocity.x, 0.0, delta * 2.0)
 			bot.velocity.z = move_toward(bot.velocity.z, 0.0, delta * 2.0)
 
+
+
+func _play_bot_animation(bot: CharacterBody3D, animation_name: String) -> void:
+	if not bot.has_meta("animation_player"):
+		return
+	var animator := bot.get_meta("animation_player") as AnimationPlayer
+	if animator != null and animator.has_animation(animation_name):
+		if animator.current_animation != animation_name:
+			animator.play(animation_name, 0.15)
 
 func _toggle_vehicle() -> void:
 	if vehicles.is_empty():
