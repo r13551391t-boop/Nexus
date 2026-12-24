@@ -1931,6 +1931,73 @@ func _make_car(index: int) -> Node3D:
 		tail_lamp.position = Vector3(side * 0.66, 0.78, 2.08)
 		tail_lamp.material_override = _glow_material(Color(1.0, 0.055, 0.035))
 		car.add_child(tail_lamp)
+	# Sport trim: mirrors, side skirts, grille, hood accents and rear aero.
+	for side in [-1.0, 1.0]:
+		var mirror := MeshInstance3D.new()
+		var mirror_mesh := BoxMesh.new()
+		mirror_mesh.size = Vector3(0.34, 0.16, 0.28)
+		mirror.mesh = mirror_mesh
+		mirror.position = Vector3(side * 0.91, 1.42, -0.72)
+		mirror.material_override = paint
+		car.add_child(mirror)
+
+		var side_skirt := MeshInstance3D.new()
+		var skirt_mesh := BoxMesh.new()
+		skirt_mesh.size = Vector3(0.12, 0.18, 2.35)
+		side_skirt.mesh = skirt_mesh
+		side_skirt.position = Vector3(side * 0.98, 0.48, 0.0)
+		side_skirt.material_override = _material(Color(0.045, 0.065, 0.08), 0.38, 0.55)
+		car.add_child(side_skirt)
+
+		var handle := MeshInstance3D.new()
+		var handle_mesh := BoxMesh.new()
+		handle_mesh.size = Vector3(0.045, 0.075, 0.34)
+		handle.mesh = handle_mesh
+		handle.position = Vector3(side * 0.79, 1.05, 0.12)
+		handle.material_override = _material(Color(0.68, 0.76, 0.8), 0.2, 0.85)
+		car.add_child(handle)
+
+	var grille := MeshInstance3D.new()
+	var grille_mesh := BoxMesh.new()
+	grille_mesh.size = Vector3(0.92, 0.24, 0.055)
+	grille.mesh = grille_mesh
+	grille.position = Vector3(0.0, 0.66, -2.105)
+	grille.material_override = _material(Color(0.012, 0.02, 0.028), 0.8, 0.3)
+	car.add_child(grille)
+
+	var hood_accent := MeshInstance3D.new()
+	var hood_mesh := BoxMesh.new()
+	hood_mesh.size = Vector3(0.12, 0.025, 1.12)
+	hood_accent.mesh = hood_mesh
+	hood_accent.position = Vector3(0.0, 1.045, -1.35)
+	hood_accent.material_override = _glow_material(colors[index % colors.size()].lightened(0.28))
+	car.add_child(hood_accent)
+
+	var spoiler := MeshInstance3D.new()
+	var spoiler_mesh := BoxMesh.new()
+	spoiler_mesh.size = Vector3(1.65, 0.12, 0.32)
+	spoiler.mesh = spoiler_mesh
+	spoiler.position = Vector3(0.0, 1.82, 1.72)
+	spoiler.material_override = _material(Color(0.035, 0.045, 0.055), 0.3, 0.65)
+	car.add_child(spoiler)
+
+	for side in [-1.0, 1.0]:
+		var spoiler_support := MeshInstance3D.new()
+		var support_mesh := BoxMesh.new()
+		support_mesh.size = Vector3(0.08, 0.28, 0.1)
+		spoiler_support.mesh = support_mesh
+		spoiler_support.position = Vector3(side * 0.52, 1.66, 1.68)
+		spoiler_support.material_override = spoiler.material_override
+		car.add_child(spoiler_support)
+
+	var front_plate := MeshInstance3D.new()
+	var plate_mesh := BoxMesh.new()
+	plate_mesh.size = Vector3(0.62, 0.16, 0.035)
+	front_plate.mesh = plate_mesh
+	front_plate.position = Vector3(0.0, 0.49, -2.13)
+	front_plate.material_override = _material(Color(0.78, 0.86, 0.88), 0.42)
+	car.add_child(front_plate)
+
 	var front_bumper := MeshInstance3D.new()
 	var bumper_mesh := BoxMesh.new()
 	bumper_mesh.size = Vector3(1.9, 0.16, 0.18)
