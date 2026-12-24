@@ -115,7 +115,7 @@ func _ready() -> void:
 	_create_camera()
 	_create_crystals()
 	_create_hud()
-	_apply_skin(0)
+	_apply_skin(selected_skin)
 	_update_hud()
 	_update_combat_hud()
 	combat_wave = 1
@@ -408,6 +408,11 @@ func _process(delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel") and not event.is_echo():
+		if menu_open:
+			_close_menu()
+		else:
+			_open_menu()
 	# Drag on the open right side of the screen to orbit the third-person camera.
 	if event is InputEventScreenDrag:
 		var drag := event as InputEventScreenDrag
@@ -660,6 +665,7 @@ func _create_hud() -> void:
 	credits_label.add_theme_color_override("font_color", Color(1.0, 0.82, 0.28))
 	root.add_child(credits_label)
 	_create_main_menu(root)
+	_create_combat_button(root, "MENU", 0.5, 0.13, _open_menu)
 	_update_economy_hud()
 
 
@@ -670,14 +676,14 @@ func _create_main_menu(root: Control) -> void:
 	menu_panel.anchor_right = 0.5
 	menu_panel.anchor_bottom = 0.5
 	menu_panel.offset_left = -175.0
-	menu_panel.offset_top = -245.0
+	menu_panel.offset_top = -220.0
 	menu_panel.offset_right = 175.0
-	menu_panel.offset_bottom = 245.0
-	menu_panel.custom_minimum_size = Vector2(350.0, 490.0)
+	menu_panel.offset_bottom = 220.0
+	menu_panel.custom_minimum_size = Vector2(350.0, 440.0)
 	menu_panel.add_theme_stylebox_override("panel", _menu_panel_style())
 	root.add_child(menu_panel)
 	var layout := VBoxContainer.new()
-	layout.add_theme_constant_override("separation", 12)
+	layout.add_theme_constant_override("separation", 6)
 	menu_panel.add_child(layout)
 	var heading := Label.new()
 	heading.text = "N E X U S  //  COMMAND"
@@ -714,16 +720,25 @@ func _menu_panel_style() -> StyleBoxFlat:
 func _add_menu_button(parent: VBoxContainer, caption: String, action: Callable) -> void:
 	var button := Button.new()
 	button.text = caption
-	button.custom_minimum_size = Vector2(290.0, 42.0)
+	button.custom_minimum_size = Vector2(290.0, 36.0)
 	button.focus_mode = Control.FOCUS_NONE
 	button.add_theme_font_size_override("font_size", 14)
 	button.pressed.connect(action)
 	parent.add_child(button)
 
+func _open_menu() -> void:
+	if game_finished:
+		return
+	menu_open = true
+	if menu_panel != null:
+		menu_panel.visible = true
+	_save_progress()
+
 func _start_mission() -> void:
 	menu_open = false
 	if menu_panel != null:
 		menu_panel.visible = false
+	_save_progress()
 
 func _close_menu() -> void:
 	_start_mission()
@@ -1522,7 +1537,7 @@ func _damage_player(amount: int) -> void:
 
 func _update_combat_hud() -> void:
 	if weapon_label != null:
-		weapon_label.text = "%s  %02d / %03d" % [weapon_names[selected_weapon], weapon_ammo[selected_weapon], weapon_reserve[selected_weapon]]
+		weapon_label.text = "%s  LV.%d  %02d / %03d" % [weapon_names[selected_weapon], weapon_upgrade_levels[selected_weapon], weapon_ammo[selected_weapon], weapon_reserve[selected_weapon]]
 	if health_label != null:
 		health_label.text = "HEALTH  %03d / 100" % health
 
