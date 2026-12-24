@@ -1135,6 +1135,7 @@ func _create_city() -> void:
 			var pos := Vector3(float(x) * 34.0 + 15.0, 0.0, float(z) * 34.0 + 15.0)
 			_create_building(pos, rng.randi_range(9, 19), rng.randi_range(12, 34), rng.randi_range(9, 18), rng.randi_range(0, 3))
 	_create_city_details()
+	_create_traffic_signals()
 	_create_outer_district()
 	_create_service_landmarks()
 	_create_supply_pickups()
@@ -1357,6 +1358,50 @@ func _create_city_details() -> void:
 		shrub.position = spot + Vector3(0.0, 1.0, 0.0)
 		shrub.material_override = _material(Color(0.08, 0.34, 0.22), 0.95)
 		add_child(shrub)
+
+
+func _create_traffic_signals() -> void:
+	# Decorative, low-cost traffic signal props at the downtown junctions.
+	# Emissive meshes provide readability without adding real-time point lights.
+	var signal_positions := [
+		Vector3(-10.2, 0.0, -10.2), Vector3(10.2, 0.0, -10.2),
+		Vector3(-10.2, 0.0, 10.2), Vector3(10.2, 0.0, 10.2)
+	]
+	for i in range(signal_positions.size()):
+		var signal := Node3D.new()
+		signal.name = "Downtown_TrafficSignal_%02d" % i
+		signal.position = signal_positions[i]
+		var post := MeshInstance3D.new()
+		var post_mesh := CylinderMesh.new()
+		post_mesh.top_radius = 0.075
+		post_mesh.bottom_radius = 0.11
+		post_mesh.height = 4.4
+		post.mesh = post_mesh
+		post.position.y = 2.2
+		post.material_override = _material(Color(0.12, 0.16, 0.20), 0.38, 0.72)
+		signal.add_child(post)
+		var housing := MeshInstance3D.new()
+		var housing_mesh := BoxMesh.new()
+		housing_mesh.size = Vector3(0.72, 1.72, 0.48)
+		housing.mesh = housing_mesh
+		housing.position = Vector3(0.0, 4.35, 0.0)
+		housing.material_override = _material(Color(0.025, 0.035, 0.045), 0.28, 0.82)
+		signal.add_child(housing)
+		var lamp_colors := [
+			Color(1.0, 0.12, 0.08),
+			Color(1.0, 0.68, 0.12),
+			Color(0.12, 0.92, 0.38)
+		]
+		for lamp_index in range(lamp_colors.size()):
+			var lamp := MeshInstance3D.new()
+			var lamp_mesh := SphereMesh.new()
+			lamp_mesh.radius = 0.19
+			lamp_mesh.height = 0.38
+			lamp.mesh = lamp_mesh
+			lamp.position = Vector3(0.0, 4.88 - float(lamp_index) * 0.53, 0.255)
+			lamp.material_override = _glow_material(lamp_colors[lamp_index] if lamp_index == (i % 3) else lamp_colors[lamp_index].darkened(0.72))
+			signal.add_child(lamp)
+		add_child(signal)
 
 
 	# A slow, continuous day/night cycle changes the sky, ambient fill and sun tint.
