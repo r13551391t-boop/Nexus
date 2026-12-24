@@ -31,6 +31,10 @@ var selected_skin := 0
 var crystals: Array[Area3D] = []
 var supply_pickups: Array[Area3D] = []
 var supplies_collected := 0
+var enemies_defeated := 0
+var combat_wave := 0
+var wave_intermission := 0.0
+var wave_label: Label
 var rng := RandomNumberGenerator.new()
 var player_body_mesh: MeshInstance3D
 var player_head_mesh: MeshInstance3D
@@ -77,6 +81,8 @@ func _ready() -> void:
 	_apply_skin(0)
 	_update_hud()
 	_update_combat_hud()
+	combat_wave = 1
+	_update_wave_hud()
 
 
 func _setup_input_map() -> void:
@@ -556,6 +562,17 @@ func _create_hud() -> void:
 	health_label.add_theme_font_size_override("font_size", 16)
 	health_label.add_theme_color_override("font_color", Color(1.0, 0.42, 0.36))
 	root.add_child(health_label)
+	wave_label = Label.new()
+	wave_label.anchor_left = 0.5
+	wave_label.anchor_right = 0.5
+	wave_label.offset_left = -120.0
+	wave_label.offset_right = 120.0
+	wave_label.offset_top = 54.0
+	wave_label.offset_bottom = 80.0
+	wave_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	wave_label.add_theme_font_size_override("font_size", 15)
+	wave_label.add_theme_color_override("font_color", Color(1.0, 0.72, 0.35))
+	root.add_child(wave_label)
 	crosshair_label = Label.new()
 	crosshair_label.text = "+"
 	crosshair_label.anchor_left = 0.5
@@ -1182,6 +1199,8 @@ func _damage_bot(bot: CharacterBody3D, amount: int) -> void:
 	bot.set_meta("health", remaining)
 	if remaining <= 0:
 		bots.erase(bot)
+		enemies_defeated += 1
+		_update_wave_hud()
 		_play_bot_animation(bot, "Man_Death")
 		get_tree().create_timer(0.9).timeout.connect(bot.queue_free)
 	else:
@@ -1189,6 +1208,9 @@ func _damage_bot(bot: CharacterBody3D, amount: int) -> void:
 		bot.set_meta("hit_flash", 0.12)
 		for child in bot.get_children():
 			if child is MeshInstance3D and child.name == "BodyMesh":
+				if not child.has_meta("base_material"):
+					child.set_meta("base_material", child.material_override)
+				child.set_meta("flash_time", 0.12)
 				child.material_override = _glow_material(Color(1.0, 0.12, 0.08))
 
 
@@ -1233,6 +1255,56 @@ func _update_combat_hud() -> void:
 	if health_label != null:
 		health_label.text = "HEALTH  %03d / 100" % health
 
+
+func _update_wave_hud() -> void:
+	if wave_label != null:
+		wave_label.text = "WAVE %02d   //   ELIMINATED %03d" % [combat_wave, enemies_defeated]
+
+
+func _spawn_wave_bot(index: int, wave_number: int) -> void:
+	var bot := CharacterBody3D.new()
+	bot.name = "RogueBot_W%d_%d" % [wave_number, index]
+	var is_elite := wave_number % 3 == 0 and index == 0
+	bot.set_meta("health", 100 + (wave_number - 1) * 22 + (100 if is_elite else 0))
+	bot.set_meta("attack_timer", 1.0 + float(index) * 0.12)
+	bot.set_meta("move_speed", 2.0 + minf(float(wave_number - 1) * 0.16, 1.4) + (0.35 if is_elite else 0.0))
+	var angle := TAU * float(index) / float(maxi(1, 3 + wave_number))
+	var spawn_distance := 23.0 + float(index % 3) * 4.0
+	bot.position = player.global_position + Vector3(cos(angle) * spawn_distance, 0.0, sin(angle) * spawn_distance)
+	var capsule := CollisionShape3D.new()
+	var shape := CapsuleShape3D.new()
+	shape.radius = 0.42 if not is_elite else 0.58
+	shape.height = 1.8 if not is_elite else 2.3
+	capsule.shape = shape
+	capsule.position.y = shape.height * 0.5
+	bot.add_child(capsule)
+	var body := MeshInstance3D.new()
+	var body_mesh := CapsuleMesh.new()
+	body_mesh.radius = shape.radius
+	body_mesh.height = shape.height
+	body.name = "BodyMesh"
+	body.mesh = body_mesh
+	body.position.y = shape.height * 0.5
+	body.material_override = _material(Color(0.78, 0.16, 0.08) if is_elite else Color(0.62, 0.12, 0.10), 0.34, 0.18)
+	body.set_meta("base_material", body.material_override)
+	bot.add_child(body)
+	var head := MeshInstance3D.new()
+	var head_mesh := SphereMesh.new()
+	head_mesh.radius = 0.3 if not is_elite else 0.38
+	head.mesh = head_mesh
+	head.position.y = shape.height + 0.08
+	head.material_override = _material(Color(0.15, 0.18, 0.22))
+	bot.add_child(head)
+	if ResourceLoader.exists(HERO_MODEL_PATH) and not is_elite:
+		body.visible = false
+		head.visible = false
+		var animator := _attach_animated_character(bot, 0.38, "Man_Idle")
+		if animator != null:
+			bot.set_meta("animation_player", animator)
+	add_child(bot)
+	bots.append(bot)
+
+
 func _update_bots(delta: float) -> void:
 	if weapon_cooldown > 0.0:
 		weapon_cooldown = maxf(0.0, weapon_cooldown - delta)
@@ -1241,13 +1313,22 @@ func _update_bots(delta: float) -> void:
 	for bot in bots:
 		if not is_instance_valid(bot):
 			continue
+		for child in bot.get_children():
+			if child is MeshInstance3D and child.name == "BodyMesh" and child.has_meta("flash_time"):
+				var flash_time := float(child.get_meta("flash_time")) - delta
+				if flash_time <= 0.0:
+					child.material_override = child.get_meta("base_material")
+					child.remove_meta("flash_time")
+				else:
+					child.set_meta("flash_time", flash_time)
 		var to_player := player.global_position - bot.global_position
 		to_player.y = 0.0
 		if to_player.length() < 28.0 and to_player.length() > 2.2:
 			var direction := to_player.normalized()
 			_play_bot_animation(bot, "Man_Run")
-			bot.velocity.x = direction.x * 2.0
-			bot.velocity.z = direction.z * 2.0
+			var bot_speed := float(bot.get_meta("move_speed", 2.0))
+			bot.velocity.x = direction.x * bot_speed
+			bot.velocity.z = direction.z * bot_speed
 			bot.rotation.y = atan2(-direction.x, -direction.z)
 			if not bot.is_on_floor():
 				bot.velocity.y -= GRAVITY * delta
@@ -1267,7 +1348,15 @@ func _update_bots(delta: float) -> void:
 			_play_bot_animation(bot, "Man_Idle")
 			bot.velocity.x = move_toward(bot.velocity.x, 0.0, delta * 2.0)
 			bot.velocity.z = move_toward(bot.velocity.z, 0.0, delta * 2.0)
-
+	if bots.is_empty() and not game_finished:
+		wave_intermission -= delta
+		if wave_intermission <= 0.0:
+			combat_wave += 1
+			var enemy_count := mini(3 + combat_wave, 10)
+			for i in range(enemy_count):
+				_spawn_wave_bot(i, combat_wave)
+			wave_intermission = 3.0
+			_update_wave_hud()
 
 
 func _play_bot_animation(bot: CharacterBody3D, animation_name: String) -> void:
