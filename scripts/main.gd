@@ -262,11 +262,12 @@ func _create_player() -> void:
 	backpack.material_override = _material(Color(0.055, 0.09, 0.15), 0.35, 0.45)
 	player.add_child(backpack)
 
-	player_body_mesh.visible = false
-	player_head_mesh.visible = false
-	player_visor_mesh.visible = false
-	backpack.visible = false
-	player_animation = _attach_animated_character(player, 0.38, "Man_Idle")
+	if ResourceLoader.exists(HERO_MODEL_PATH):
+		player_body_mesh.visible = false
+		player_head_mesh.visible = false
+		player_visor_mesh.visible = false
+		backpack.visible = false
+		player_animation = _attach_animated_character(player, 0.38, "Man_Idle")
 
 	add_child(player)
 
