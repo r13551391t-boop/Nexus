@@ -34,6 +34,23 @@ var player_head_mesh: MeshInstance3D
 var player_visor_mesh: MeshInstance3D
 var player_animation: AnimationPlayer
 const HERO_MODEL_PATH := "res://assets/characters/male_casual.glb"
+const SPORT_CAR_PATHS := [
+	"res://assets/vehicles/sports_car.glb",
+	"res://assets/vehicles/sports_car_2.glb",
+	"res://assets/vehicles/normal_car_1.glb",
+	"res://assets/vehicles/suv.glb"
+]
+const CITY_BUILDING_PATHS := [
+	"res://assets/buildings/building_2_large.glb",
+	"res://assets/buildings/building_3_big.glb",
+	"res://assets/buildings/building_3_small.glb",
+	"res://assets/buildings/building_4.glb",
+	"res://assets/buildings/house_1.glb",
+	"res://assets/buildings/house_2.glb"
+]
+const CITY_BUILDING_SOURCE_HEIGHTS := [5.9176, 5.6774, 5.6774, 5.4865, 3.1794, 2.9260]
+const CITY_BUILDING_SOURCE_WIDTHS := [5.7165, 4.7052, 3.0522, 4.6438, 2.5569, 3.6436]
+const CITY_BUILDING_SOURCE_DEPTHS := [2.2195, 4.3906, 4.3960, 3.8558, 3.8696, 3.0843]
 
 
 func _ready() -> void:
@@ -678,6 +695,33 @@ func _create_building(pos: Vector3, width: float, height: float, depth: float, s
 	var building := Node3D.new()
 	building.position = pos
 	building.name = "CityBuilding"
+	var model_index := rng.randi_range(0, CITY_BUILDING_PATHS.size() - 1)
+	var model_path: String = CITY_BUILDING_PATHS[model_index]
+	if ResourceLoader.exists(model_path):
+		var packed := load(model_path) as PackedScene
+		if packed != null:
+			var model := packed.instantiate() as Node3D
+			if model != null:
+				var scale_factor: float = height / CITY_BUILDING_SOURCE_HEIGHTS[model_index]
+				model.scale = Vector3.ONE * scale_factor
+				building.add_child(model)
+				var collision := StaticBody3D.new()
+				var shape := CollisionShape3D.new()
+				var box_shape := BoxShape3D.new()
+				box_shape.size = Vector3(
+					CITY_BUILDING_SOURCE_WIDTHS[model_index] * scale_factor,
+					height,
+					CITY_BUILDING_SOURCE_DEPTHS[model_index] * scale_factor
+				)
+			shape.shape = box_shape
+			shape.position.y = height * 0.5
+			collision.add_child(shape)
+			building.add_child(collision)
+			add_child(building)
+			buildings.append(building)
+			return
+
+	# Procedural fallback keeps the city playable if an optional model is missing.
 	var palettes := [Color(0.20, 0.29, 0.38), Color(0.38, 0.31, 0.25), Color(0.24, 0.36, 0.36), Color(0.34, 0.34, 0.43)]
 	var facade := _material(palettes[style], 0.58, 0.18)
 	var body := MeshInstance3D.new()
@@ -694,7 +738,6 @@ func _create_building(pos: Vector3, width: float, height: float, depth: float, s
 	roof.position.y = height + 0.17
 	roof.material_override = _material(Color(0.07, 0.11, 0.16), 0.4, 0.35)
 	building.add_child(roof)
-	# Repeated luminous window bands give the skyline depth without textures.
 	var window_mat := _glow_material(Color(0.28, 0.72, 0.92))
 	var rows := int(height / 3.2)
 	var columns := int(width / 2.4)
@@ -719,7 +762,6 @@ func _create_building(pos: Vector3, width: float, height: float, depth: float, s
 	add_child(building)
 	buildings.append(building)
 
-
 func _create_cars() -> void:
 	var car_positions := [Vector3(5.5, 0.0, 16.0), Vector3(-5.5, 0.0, -17.0), Vector3(17.0, 0.0, 5.5), Vector3(-17.0, 0.0, -5.5)]
 	for i in range(car_positions.size()):
@@ -734,6 +776,17 @@ func _create_cars() -> void:
 func _make_car(index: int) -> Node3D:
 	var car := Node3D.new()
 	car.name = "NEXUS_Vehicle_%d" % index
+	var model_path: String = SPORT_CAR_PATHS[index % SPORT_CAR_PATHS.size()]
+	if ResourceLoader.exists(model_path):
+		var packed := load(model_path) as PackedScene
+		if packed != null:
+			var model := packed.instantiate() as Node3D
+			if model != null:
+				model.scale = Vector3.ONE
+				car.add_child(model)
+				return car
+
+	# Procedural fallback remains available when an optional vehicle asset is missing.
 	var colors := [Color(0.82, 0.12, 0.12), Color(0.06, 0.34, 0.78), Color(0.12, 0.58, 0.42), Color(0.82, 0.58, 0.10)]
 	var paint := _material(colors[index % colors.size()], 0.24, 0.62)
 	var chassis := MeshInstance3D.new()
@@ -762,95 +815,7 @@ func _make_car(index: int) -> Node3D:
 			wheel.position = Vector3(side * 1.02, 0.48, axle)
 			wheel.material_override = _material(Color(0.018, 0.022, 0.028), 0.92)
 			car.add_child(wheel)
-	var light_mat := _glow_material(Color(0.55, 0.85, 1.0))
-	for side in [-1.0, 1.0]:
-		var lamp := MeshInstance3D.new()
-		var lamp_mesh := BoxMesh.new()
-		lamp_mesh.size = Vector3(0.42, 0.16, 0.08)
-		lamp.mesh = lamp_mesh
-		lamp.position = Vector3(side * 0.62, 0.82, -2.08)
-		lamp.material_override = light_mat
-		car.add_child(lamp)
-
-		var tail := MeshInstance3D.new()
-		var tail_mesh := BoxMesh.new()
-		tail_mesh.size = Vector3(0.38, 0.14, 0.08)
-		tail.mesh = tail_mesh
-		tail.position = Vector3(side * 0.62, 0.82, 2.08)
-		tail.material_override = _glow_material(Color(1.0, 0.035, 0.02))
-		car.add_child(tail)
-
-		var side_window := MeshInstance3D.new()
-		var window_mesh := BoxMesh.new()
-		window_mesh.size = Vector3(0.055, 0.42, 1.45)
-		side_window.mesh = window_mesh
-		side_window.position = Vector3(side * 0.79, 1.39, -0.12)
-		side_window.material_override = _material(Color(0.025, 0.12, 0.18), 0.12, 0.7)
-		car.add_child(side_window)
-
-		var hub := MeshInstance3D.new()
-		var hub_mesh := CylinderMesh.new()
-		hub_mesh.top_radius = 0.19
-		hub_mesh.bottom_radius = 0.19
-		hub_mesh.height = 0.30
-		hub.mesh = hub_mesh
-		hub.rotation.z = PI * 0.5
-		hub.position = Vector3(side * 1.04, 0.48, -1.35)
-		hub.material_override = _material(Color(0.48, 0.58, 0.66), 0.2, 0.85)
-		car.add_child(hub)
-
-	var front_bumper := MeshInstance3D.new()
-	var bumper_mesh := BoxMesh.new()
-	bumper_mesh.size = Vector3(1.9, 0.18, 0.16)
-	front_bumper.mesh = bumper_mesh
-	front_bumper.position = Vector3(0.0, 0.48, -2.12)
-	front_bumper.material_override = _material(Color(0.035, 0.045, 0.055), 0.45, 0.7)
-	car.add_child(front_bumper)
-
-	# Sport-car glass, LED headlights and aerodynamic side skirts.
-	var windshield := MeshInstance3D.new()
-	var windshield_mesh := BoxMesh.new()
-	windshield_mesh.size = Vector3(1.34, 0.46, 0.07)
-	windshield.mesh = windshield_mesh
-	windshield.position = Vector3(0.0, 1.48, -1.16)
-	windshield.rotation.x = deg_to_rad(-12.0)
-	windshield.material_override = _material(Color(0.025, 0.12, 0.18), 0.12, 0.72)
-	car.add_child(windshield)
-
-	for side in [-1.0, 1.0]:
-		var headlamp := MeshInstance3D.new()
-		var headlamp_mesh := BoxMesh.new()
-		headlamp_mesh.size = Vector3(0.48, 0.13, 0.07)
-		headlamp.mesh = headlamp_mesh
-		headlamp.position = Vector3(side * 0.62, 0.88, -2.1)
-		headlamp.material_override = _glow_material(Color(0.65, 0.9, 1.0))
-		car.add_child(headlamp)
-
-		var skirt := MeshInstance3D.new()
-		var skirt_mesh := BoxMesh.new()
-		skirt_mesh.size = Vector3(0.12, 0.22, 2.7)
-		skirt.mesh = skirt_mesh
-		skirt.position = Vector3(side * 0.96, 0.42, 0.0)
-		skirt.material_override = _material(Color(0.025, 0.035, 0.045), 0.35, 0.65)
-		car.add_child(skirt)
-
-	var hood_vent := MeshInstance3D.new()
-	var vent_mesh := BoxMesh.new()
-	vent_mesh.size = Vector3(0.72, 0.045, 0.62)
-	hood_vent.mesh = vent_mesh
-	hood_vent.position = Vector3(0.0, 1.045, -1.35)
-	hood_vent.material_override = _material(Color(0.025, 0.035, 0.045), 0.28, 0.7)
-	car.add_child(hood_vent)
-
-	var spoiler := MeshInstance3D.new()
-	var spoiler_mesh := BoxMesh.new()
-	spoiler_mesh.size = Vector3(1.65, 0.09, 0.28)
-	spoiler.mesh = spoiler_mesh
-	spoiler.position = Vector3(0.0, 1.78, 1.02)
-	spoiler.material_override = paint
-	car.add_child(spoiler)
 	return car
-
 
 func _create_bots() -> void:
 	for i in range(5):
