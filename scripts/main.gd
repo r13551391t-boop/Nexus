@@ -101,14 +101,16 @@ func _create_startup_diagnostic() -> void:
 	startup_overlay.add_theme_constant_override("shadow_offset_x", 2)
 	startup_overlay.add_theme_constant_override("shadow_offset_y", 2)
 	startup_overlay.text = "NEXUS STARTUP CHECK\\n" + startup_stage
-	startup_overlay.visible = false
+	startup_overlay.visible = true
 	layer.add_child(startup_overlay)
 
 
-func _set_startup_stage(stage: String) -> void:
+func _startup_checkpoint(stage: String) -> void:
 	startup_stage = stage
 	if startup_overlay != null:
-		startup_overlay.text = "NEXUS STARTUP CHECK\\n" + startup_stage
+		startup_overlay.text = "NEXUS STARTUP CHECK\\nExecuting: " + startup_stage
+		startup_overlay.visible = true
+	await get_tree().process_frame
 
 
 const HERO_MODEL_PATH := "res://assets/characters/male_casual.glb"
@@ -133,30 +135,30 @@ const CITY_BUILDING_SOURCE_DEPTHS := [2.2195, 4.3906, 4.3960, 3.8558, 3.8696, 3.
 
 func _ready() -> void:
 	_create_startup_diagnostic()
-	_set_startup_stage("Loading saved progress")
+	await _startup_checkpoint("Loading saved progress")
 	_load_progress()
 	rng.randomize()
-	_set_startup_stage("Preparing controls")
+	await _startup_checkpoint("Preparing controls")
 	_setup_input_map()
-	_set_startup_stage("Creating environment")
+	await _startup_checkpoint("Creating environment")
 	_create_environment()
-	_set_startup_stage("Creating world")
+	await _startup_checkpoint("Creating world")
 	_create_world()
-	_set_startup_stage("Creating city")
+	await _startup_checkpoint("Creating city")
 	_create_city()
-	_set_startup_stage("Creating vehicles")
+	await _startup_checkpoint("Creating vehicles")
 	_create_cars()
-	_set_startup_stage("Creating bots")
+	await _startup_checkpoint("Creating bots")
 	_create_bots()
-	_set_startup_stage("Creating player")
+	await _startup_checkpoint("Creating player")
 	_create_player()
-	_set_startup_stage("Creating weapon")
+	await _startup_checkpoint("Creating weapon")
 	_create_weapon()
-	_set_startup_stage("Creating camera")
+	await _startup_checkpoint("Creating camera")
 	_create_camera()
-	_set_startup_stage("Creating mission objects")
+	await _startup_checkpoint("Creating mission objects")
 	_create_crystals()
-	_set_startup_stage("Building interface")
+	await _startup_checkpoint("Building interface")
 	_create_hud()
 	_apply_skin(selected_skin)
 	_update_hud()
