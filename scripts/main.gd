@@ -32,6 +32,8 @@ var rng := RandomNumberGenerator.new()
 var player_body_mesh: MeshInstance3D
 var player_head_mesh: MeshInstance3D
 var player_visor_mesh: MeshInstance3D
+var player_animation: AnimationPlayer
+const HERO_MODEL_PATH := "res://assets/characters/male_casual.glb"
 
 
 func _ready() -> void:
@@ -258,9 +260,42 @@ func _create_player() -> void:
 	backpack.mesh = pack_mesh
 	backpack.position = Vector3(0.0, 1.05, 0.38)
 	backpack.material_override = _material(Color(0.055, 0.09, 0.15), 0.35, 0.45)
-	player.add_child(backpack)
+		player.add_child(backpack)
 
-	add_child(player)
+		player_body_mesh.visible = false
+		player_head_mesh.visible = false
+		player_visor_mesh.visible = false
+		backpack.visible = false
+		player_animation = _attach_animated_character(player, 0.38, "Man_Idle")
+
+		add_child(player)
+
+
+	func _attach_animated_character(parent: Node3D, model_scale: float, initial_animation: String) -> AnimationPlayer:
+		if not ResourceLoader.exists(HERO_MODEL_PATH):
+			push_warning("NEXUS character asset missing; using procedural fallback.")
+			return null
+		var packed := load(HERO_MODEL_PATH) as PackedScene
+		if packed == null:
+			push_warning("NEXUS character asset could not be loaded.")
+			return null
+		var instance := packed.instantiate()
+		instance.name = "ImportedCharacter"
+		instance.scale = Vector3.ONE * model_scale
+		parent.add_child(instance)
+		var animation_nodes := instance.find_children("*", "AnimationPlayer", true, false)
+		if animation_nodes.size() > 0:
+			var animator := animation_nodes[0] as AnimationPlayer
+			if animator.has_animation(initial_animation):
+				animator.play(initial_animation)
+			return animator
+		return null
+
+
+	func _set_player_animation(animation_name: String) -> void:
+		if player_animation != null and player_animation.has_animation(animation_name):
+			if player_animation.current_animation != animation_name:
+				player_animation.play(animation_name, 0.18)
 
 
 func _create_camera() -> void:
@@ -314,10 +349,12 @@ func _physics_process(delta: float) -> void:
 	var speed := SPRINT_SPEED if Input.is_action_pressed("sprint") else PLAYER_SPEED
 
 	if direction.length_squared() > 0.001:
+		_set_player_animation("Man_Run" if Input.is_action_pressed("sprint") else "Man_Walk")
 		player.velocity.x = direction.x * speed
 		player.velocity.z = direction.z * speed
 		player.rotation.y = lerp_angle(player.rotation.y, atan2(-direction.x, -direction.z), clampf(delta * 9.0, 0.0, 1.0))
 	else:
+		_set_player_animation("Man_Idle")
 		player.velocity.x = move_toward(player.velocity.x, 0.0, speed * delta * 4.0)
 		player.velocity.z = move_toward(player.velocity.z, 0.0, speed * delta * 4.0)
 
@@ -697,6 +734,10 @@ func _create_bots() -> void:
 		head.position.y = 1.88
 		head.material_override = _material(Color(0.15, 0.18, 0.22))
 		bot.add_child(head)
+		body.visible = not ResourceLoader.exists(HERO_MODEL_PATH)
+		head.visible = not ResourceLoader.exists(HERO_MODEL_PATH)
+		if ResourceLoader.exists(HERO_MODEL_PATH):
+			_attach_animated_character(bot, 0.38, "Man_Idle")
 		add_child(bot)
 		bots.append(bot)
 
