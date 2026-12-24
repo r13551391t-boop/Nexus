@@ -1833,7 +1833,7 @@ func _create_weapon() -> void:
 	player.add_child(barrel)
 
 
-	func _fire_weapon() -> void:
+func _fire_weapon() -> void:
 	if driving or weapon_cooldown > 0.0:
 		return
 	if weapon_ammo[selected_weapon] <= 0:
