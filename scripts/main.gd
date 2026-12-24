@@ -2746,10 +2746,11 @@ func _drive_vehicle(delta: float) -> void:
 		return
 	var input_dir := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var throttle := -input_dir.y
+	var vehicle_disabled := int(active_vehicle.get_meta("vehicle_health", 100)) <= 0
 	var handbrake := Input.is_action_pressed("jump")
-	var target_speed := throttle * (32.0 if throttle >= 0.0 else 11.0)
-	var acceleration := 21.0 if absf(throttle) > 0.05 else 6.0
-	if handbrake:
+	var target_speed := 0.0 if vehicle_disabled else throttle * (32.0 if throttle >= 0.0 else 11.0)
+	var acceleration := 30.0 if vehicle_disabled else (21.0 if absf(throttle) > 0.05 else 6.0)
+	if handbrake or vehicle_disabled:
 		acceleration = 31.0
 		target_speed = 0.0
 	vehicle_speed = move_toward(vehicle_speed, target_speed, acceleration * delta)
