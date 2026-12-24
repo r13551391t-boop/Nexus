@@ -379,8 +379,12 @@ func _create_camera() -> void:
 	camera.current = true
 	camera.fov = 72.0
 	add_child(camera)
+	# Set the active camera only after it belongs to the scene tree.
+	# This avoids Android devices opening with the default flat grey viewport.
 	camera.global_position = player.global_position + Vector3(0.0, 6.5, 10.5)
 	camera.look_at(player.global_position + Vector3(0.0, 1.0, 0.0), Vector3.UP)
+	camera.make_current()
+	camera.current = true
 
 
 func _process(delta: float) -> void:
