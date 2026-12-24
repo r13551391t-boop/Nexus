@@ -519,7 +519,11 @@ func _resolve_character_animation(animator: AnimationPlayer, requested: String) 
 		return ""
 	if animator.has_animation(requested):
 		return requested
-	var keyword := requested.get_slice("_", -1).to_lower()
+	var keyword := "idle"
+	if requested.to_lower().contains("walk"):
+		keyword = "walk"
+	elif requested.to_lower().contains("run"):
+		keyword = "run"
 	for animation_name in animator.get_animation_list():
 		if animation_name.to_lower().contains(keyword):
 			return animation_name
