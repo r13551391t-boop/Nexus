@@ -650,9 +650,14 @@ func _create_hud() -> void:
 
 	var title := Label.new()
 	title.text = "N E X U S"
-	title.position = Vector2(24.0, 16.0)
-	title.add_theme_font_size_override("font_size", 25)
-	title.add_theme_color_override("font_color", Color(0.45, 0.88, 1.0))
+	title.position = Vector2(26.0, 15.0)
+	title.add_theme_font_size_override("font_size", 29)
+	title.add_theme_color_override("font_color", Color(0.40, 0.91, 1.0))
+	title.add_theme_color_override("font_shadow_color", Color(0.05, 0.65, 1.0, 0.85))
+	title.add_theme_constant_override("shadow_offset_x", 0)
+	title.add_theme_constant_override("shadow_offset_y", 3)
+	title.add_theme_constant_override("outline_size", 2)
+	title.add_theme_color_override("font_outline_color", Color(0.01, 0.04, 0.08))
 	root.add_child(title)
 
 	hud = Label.new()
@@ -808,27 +813,40 @@ func _create_main_menu(root: Control) -> void:
 	menu_panel.anchor_top = 0.5
 	menu_panel.anchor_right = 0.5
 	menu_panel.anchor_bottom = 0.5
-	menu_panel.offset_left = -185.0
-	menu_panel.offset_top = -270.0
-	menu_panel.offset_right = 185.0
-	menu_panel.offset_bottom = 270.0
-	menu_panel.custom_minimum_size = Vector2(370.0, 540.0)
+	menu_panel.offset_left = -190.0
+	menu_panel.offset_top = -275.0
+	menu_panel.offset_right = 190.0
+	menu_panel.offset_bottom = 275.0
+	menu_panel.custom_minimum_size = Vector2(380.0, 550.0)
 	menu_panel.add_theme_stylebox_override("panel", _menu_panel_style())
 	root.add_child(menu_panel)
 	var layout := VBoxContainer.new()
 	layout.add_theme_constant_override("separation", 6)
 	menu_panel.add_child(layout)
 	var heading := Label.new()
-	heading.text = "N E X U S  //  COMMAND"
+	heading.text = "N E X U S"
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	heading.add_theme_font_size_override("font_size", 22)
-	heading.add_theme_color_override("font_color", Color(0.35, 0.88, 1.0))
+	heading.add_theme_font_size_override("font_size", 30)
+	heading.add_theme_color_override("font_color", Color(0.38, 0.92, 1.0))
+	heading.add_theme_color_override("font_shadow_color", Color(0.0, 0.55, 1.0, 0.9))
+	heading.add_theme_constant_override("shadow_offset_y", 3)
+	layout.add_child(heading)
+	var brand_line := Label.new()
+	brand_line.text = "━━━━━━━━  NEXUS OPERATIONS  ━━━━━━━━"
+	brand_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	brand_line.add_theme_font_size_override("font_size", 10)
+	brand_line.add_theme_color_override("font_color", Color(0.22, 0.72, 0.92))
+	layout.add_child(brand_line)
 	layout.add_child(heading)
 	var subtitle := Label.new()
-	subtitle.text = "CITY OPERATIONS  •  SURVIVAL PROTOCOL"
+	subtitle.text = "CITY OPERATIONS  /  SURVIVAL PROTOCOL"
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	subtitle.add_theme_font_size_override("font_size", 11)
+	subtitle.add_theme_color_override("font_color", Color(0.55, 0.72, 0.84))
 	layout.add_child(subtitle)
+	var spacer := Control.new()
+	spacer.custom_minimum_size = Vector2(0, 4)
+	layout.add_child(spacer)
 	_add_menu_button(layout, "START MISSION", _start_mission)
 	_add_menu_button(layout, "NEXT CHARACTER", _cycle_unlocked_skin)
 	_add_menu_button(layout, "UNLOCK NEXT SUIT  //  150 CR", _unlock_next_skin)
@@ -842,22 +860,28 @@ func _create_main_menu(root: Control) -> void:
 
 func _menu_panel_style() -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.015, 0.035, 0.065, 0.96)
-	style.border_color = Color(0.12, 0.72, 0.92, 0.9)
+	style.bg_color = Color(0.008, 0.022, 0.045, 0.97)
+	style.border_color = Color(0.10, 0.78, 1.0, 0.96)
 	style.set_border_width_all(2)
-	style.set_corner_radius_all(12)
-	style.content_margin_left = 18.0
-	style.content_margin_right = 18.0
+	style.set_corner_radius_all(22)
+	style.shadow_color = Color(0.0, 0.52, 0.95, 0.42)
+	style.shadow_size = 22
+	style.shadow_offset = Vector2(0, 7)
+	style.content_margin_left = 20.0
+	style.content_margin_right = 20.0
 	style.content_margin_top = 18.0
 	style.content_margin_bottom = 18.0
 	return style
 
 func _add_menu_button(parent: VBoxContainer, caption: String, action: Callable) -> void:
 	var button := Button.new()
-	button.text = caption
-	button.custom_minimum_size = Vector2(290.0, 36.0)
+	button.text = "  " + caption
+	button.custom_minimum_size = Vector2(310.0, 39.0)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.focus_mode = Control.FOCUS_NONE
-	button.add_theme_font_size_override("font_size", 14)
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_skin_button_appearance(button, Color(0.12, 0.76, 0.96), false)
+	button.add_theme_font_size_override("font_size", 13)
 	button.pressed.connect(action)
 	parent.add_child(button)
 
@@ -1042,20 +1066,28 @@ func _button_style(background: Color, border: Color, raised: bool = true) -> Sty
 
 
 func _skin_button_appearance(button: Button, accent: Color, primary: bool = false) -> void:
-	var base := Color(0.025, 0.075, 0.11, 0.78)
-	var hover := Color(0.045, 0.16, 0.21, 0.94)
-	var down := accent.darkened(0.20)
-	button.add_theme_stylebox_override("normal", _button_style(base, accent.darkened(0.18)))
-	button.add_theme_stylebox_override("hover", _button_style(hover, accent, false))
-	button.add_theme_stylebox_override("pressed", _button_style(down, accent.lightened(0.22), false))
+	var base := Color(0.018, 0.065, 0.105, 0.94)
+	var hover := Color(0.035, 0.19, 0.25, 0.98)
+	var down := accent.darkened(0.24)
+	var normal_style := _button_style(base, accent.darkened(0.12), true)
+	normal_style.set_corner_radius_all(13)
+	normal_style.set_border_width_all(1)
+	var hover_style := _button_style(hover, accent.lightened(0.12), false)
+	hover_style.set_corner_radius_all(13)
+	hover_style.set_border_width_all(2)
+	var pressed_style := _button_style(down, accent.lightened(0.28), false)
+	pressed_style.set_corner_radius_all(13)
+	button.add_theme_stylebox_override("normal", normal_style)
+	button.add_theme_stylebox_override("hover", hover_style)
+	button.add_theme_stylebox_override("pressed", pressed_style)
 	button.add_theme_stylebox_override("disabled", _button_style(Color(0.035, 0.045, 0.055, 0.55), Color(0.25, 0.30, 0.34, 0.45), false))
-	button.add_theme_stylebox_override("focus", _button_style(base, accent, false))
-	button.add_theme_color_override("font_color", Color(0.82, 0.94, 1.0))
+	button.add_theme_stylebox_override("focus", hover_style)
+	button.add_theme_color_override("font_color", Color(0.78, 0.91, 1.0))
 	button.add_theme_color_override("font_hover_color", Color.WHITE)
 	button.add_theme_color_override("font_pressed_color", Color.WHITE)
 	button.add_theme_font_size_override("font_size", 16 if primary else 13)
-	button.add_theme_color_override("font_outline_color", Color(0.0, 0.025, 0.045, 0.9))
-	button.add_theme_constant_override("outline_size", 1)
+	button.add_theme_color_override("font_outline_color", Color(0.0, 0.025, 0.045, 0.95))
+	button.add_theme_constant_override("outline_size", 2)
 
 
 func _create_button(root: Control, text_value: String, anchor_x: float, anchor_y: float, action: String) -> void:
