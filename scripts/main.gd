@@ -1334,6 +1334,7 @@ func _create_pedestrians() -> void:
 		head.material_override = _material(Color(0.68, 0.48, 0.34), 0.82)
 		npc.add_child(head)
 		var legs := MeshInstance3D.new()
+		legs.name = "LegsMesh"
 		var leg_mesh := BoxMesh.new()
 		leg_mesh.size = Vector3(0.48, 0.62, 0.25)
 		legs.mesh = leg_mesh
@@ -1360,7 +1361,7 @@ func _update_pedestrians(delta: float) -> void:
 			npc.rotation.y = PI if sign_value > 0.0 else 0.0
 		var phase := float(npc.get_meta("walk_phase", 0.0)) + delta * speed * 5.0
 		npc.set_meta("walk_phase", phase)
-		var legs := npc.get_node_or_null("MeshInstance3D3") as MeshInstance3D
+		var legs := npc.get_node_or_null("LegsMesh") as MeshInstance3D
 		if legs != null:
 			legs.rotation.x = sin(phase) * 0.12
 
