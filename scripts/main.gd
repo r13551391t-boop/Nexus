@@ -68,6 +68,7 @@ func _ready() -> void:
 	_create_hud()
 	_apply_skin(0)
 	_update_hud()
+	_update_combat_hud()
 
 
 func _setup_input_map() -> void:
