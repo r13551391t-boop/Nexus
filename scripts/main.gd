@@ -1421,7 +1421,7 @@ func _create_bus_stop(pos: Vector3, facing: float, route_name: String) -> void:
 
 	var route_text := Label3D.new()
 	route_text.text = route_name
-	route_text.font_size =  thirty_two()
+	route_text.font_size = 32
 	route_text.position = Vector3(0.0, 2.0, -0.82)
 	route_text.pixel_size = 0.006
 	route_text.modulate = Color.WHITE
@@ -1437,10 +1437,6 @@ func _create_bus_stop(pos: Vector3, facing: float, route_name: String) -> void:
 	bin.material_override = _material(Color(0.12, 0.2, 0.22), 0.85)
 	stop.add_child(bin)
 	add_child(stop)
-
-
-func thirty_two() -> int:
-	return 32
 
 
 func _create_traffic_signals() -> void:
