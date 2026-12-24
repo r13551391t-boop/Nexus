@@ -81,6 +81,36 @@ var camera_pitch := 0.48
 var camera_look_sensitivity := 0.006
 var crosshair_label: Label
 var hit_flash_timer := 0.0
+var startup_complete := false
+var startup_elapsed := 0.0
+var startup_stage := "Starting script"
+var startup_overlay: Label
+
+
+func _create_startup_diagnostic() -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "StartupDiagnostic"
+	layer.layer = 100
+	add_child(layer)
+	startup_overlay = Label.new()
+	startup_overlay.position = Vector2(18.0, 18.0)
+	startup_overlay.size = Vector2(620.0, 130.0)
+	startup_overlay.add_theme_font_size_override("font_size", 22)
+	startup_overlay.add_theme_color_override("font_color", Color(1.0, 0.82, 0.32))
+	startup_overlay.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 1.0))
+	startup_overlay.add_theme_constant_override("shadow_offset_x", 2)
+	startup_overlay.add_theme_constant_override("shadow_offset_y", 2)
+	startup_overlay.text = "NEXUS STARTUP CHECK\\n" + startup_stage
+	startup_overlay.visible = false
+	layer.add_child(startup_overlay)
+
+
+func _set_startup_stage(stage: String) -> void:
+	startup_stage = stage
+	if startup_overlay != null:
+		startup_overlay.text = "NEXUS STARTUP CHECK\\n" + startup_stage
+
+
 const HERO_MODEL_PATH := "res://assets/characters/male_casual.glb"
 const SPORT_CAR_PATHS := [
 	"res://assets/vehicles/sports_car.glb",
@@ -102,18 +132,31 @@ const CITY_BUILDING_SOURCE_DEPTHS := [2.2195, 4.3906, 4.3960, 3.8558, 3.8696, 3.
 
 
 func _ready() -> void:
+	_create_startup_diagnostic()
+	_set_startup_stage("Loading saved progress")
 	_load_progress()
 	rng.randomize()
+	_set_startup_stage("Preparing controls")
 	_setup_input_map()
+	_set_startup_stage("Creating environment")
 	_create_environment()
+	_set_startup_stage("Creating world")
 	_create_world()
+	_set_startup_stage("Creating city")
 	_create_city()
+	_set_startup_stage("Creating vehicles")
 	_create_cars()
+	_set_startup_stage("Creating bots")
 	_create_bots()
+	_set_startup_stage("Creating player")
 	_create_player()
+	_set_startup_stage("Creating weapon")
 	_create_weapon()
+	_set_startup_stage("Creating camera")
 	_create_camera()
+	_set_startup_stage("Creating mission objects")
 	_create_crystals()
+	_set_startup_stage("Building interface")
 	_create_hud()
 	_apply_skin(selected_skin)
 	_update_hud()
@@ -121,6 +164,9 @@ func _ready() -> void:
 	combat_wave = 1
 	_update_wave_hud()
 	_apply_weapon_upgrades()
+	startup_complete = true
+	if startup_overlay != null:
+		startup_overlay.visible = false
 
 
 func _setup_input_map() -> void:
@@ -388,6 +434,11 @@ func _create_camera() -> void:
 
 
 func _process(delta: float) -> void:
+	if not startup_complete:
+		startup_elapsed += delta
+		if startup_elapsed >= 2.0 and startup_overlay != null:
+			startup_overlay.visible = true
+			startup_overlay.text = "NEXUS STARTUP CHECK\\nLast completed step: " + startup_stage + "\\nIf this remains visible, startup stopped here."
 	if player == null or camera == null:
 		return
 	var follow_target := active_vehicle if driving and active_vehicle != null else player
