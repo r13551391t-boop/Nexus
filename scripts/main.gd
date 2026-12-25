@@ -112,6 +112,8 @@ var weather_clock := 0.0
 var weather_intensity := 0.0
 var weather_target := 0.0
 var weather_is_raining := false
+var hero_asset_checked := false
+var hero_asset_scene: PackedScene
 
 
 func _create_startup_diagnostic() -> void:
@@ -141,7 +143,7 @@ func _startup_checkpoint(stage: String) -> void:
 	await get_tree().process_frame
 
 
-const HERO_MODEL_PATH := "res://assets/characters/nexus_hero.glb"
+const HERO_MODEL_PATH := "res://assets/characters/male_casual.glb"
 const SPORT_CAR_PATHS := [
 	"res://assets/vehicles/sports_car.glb",
 	"res://assets/vehicles/sports_car_2.glb",
@@ -154,13 +156,11 @@ const CITY_BUILDING_PATHS := [
 	"res://assets/buildings/building_3_small.glb",
 	"res://assets/buildings/building_4.glb",
 	"res://assets/buildings/house_1.glb",
-	"res://assets/buildings/house_2.glb",
-	"res://assets/buildings/realistic_city_building.glb",
-	"res://assets/buildings/realistic_house.glb"
+	"res://assets/buildings/house_2.glb"
 ]
-const CITY_BUILDING_SOURCE_HEIGHTS := [5.9176, 5.6774, 5.6774, 5.4865, 3.1794, 2.9260, 1.88, 1.89]
-const CITY_BUILDING_SOURCE_WIDTHS := [5.7165, 4.7052, 3.0522, 4.6438, 2.5569, 3.6436, 1.29, 1.82]
-const CITY_BUILDING_SOURCE_DEPTHS := [2.2195, 4.3906, 4.3960, 3.8558, 3.8696, 3.0843, 1.15, 1.42]
+const CITY_BUILDING_SOURCE_HEIGHTS := [5.9176, 5.6774, 5.6774, 5.4865, 3.1794, 2.9260]
+const CITY_BUILDING_SOURCE_WIDTHS := [5.7165, 4.7052, 3.0522, 4.6438, 2.5569, 3.6436]
+const CITY_BUILDING_SOURCE_DEPTHS := [2.2195, 4.3906, 4.3960, 4.6438, 3.8696, 3.0843]
 
 
 func _ready() -> void:
@@ -168,6 +168,7 @@ func _ready() -> void:
 	await _startup_checkpoint("Loading saved progress")
 	_load_progress()
 	rng.randomize()
+	_load_character_asset()
 	await _startup_checkpoint("Preparing controls")
 	_setup_input_map()
 	await _startup_checkpoint("Creating environment")
@@ -292,7 +293,7 @@ func _create_environment() -> void:
 	sun.rotation_degrees = Vector3(-48.0, -32.0, 0.0)
 	sun.light_energy = 1.35
 	# A single cascaded sun shadow gives buildings, cars and characters grounded depth.
-	sun.shadow_enabled = true
+	sun.shadow_enabled = not OS.has_feature("mobile")
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 110.0
 	sun.directional_shadow_fade_start = 0.82
@@ -521,15 +522,24 @@ func _create_player() -> void:
 	add_child(player)
 
 
-func _attach_animated_character(parent: Node3D, model_scale: float, initial_animation: String) -> AnimationPlayer:
+func _load_character_asset() -> void:
+	if hero_asset_checked:
+		return
+	hero_asset_checked = true
 	if not ResourceLoader.exists(HERO_MODEL_PATH):
 		push_warning("NEXUS character asset missing; using procedural fallback.")
+		return
+	var loaded_resource := ResourceLoader.load(HERO_MODEL_PATH, "PackedScene", ResourceLoader.CACHE_MODE_REUSE)
+	if loaded_resource is PackedScene:
+		hero_asset_scene = loaded_resource as PackedScene
+	else:
+		push_warning("NEXUS character asset import failed; using procedural fallback.")
+
+
+func _attach_animated_character(parent: Node3D, model_scale: float, initial_animation: String) -> AnimationPlayer:
+	if hero_asset_scene == null:
 		return null
-	var packed := load(HERO_MODEL_PATH) as PackedScene
-	if packed == null:
-		push_warning("NEXUS character asset could not be loaded.")
-		return null
-	var instance := packed.instantiate()
+	var instance := hero_asset_scene.instantiate()
 	instance.name = "ImportedCharacter"
 	instance.scale = Vector3.ONE * model_scale
 	parent.add_child(instance)
@@ -2378,7 +2388,7 @@ func _create_building(pos: Vector3, width: float, height: float, depth: float, s
 	var building := Node3D.new()
 	building.position = pos
 	building.name = "CityBuilding"
-	var model_index := rng.randi_range(6, CITY_BUILDING_PATHS.size() - 1) if ResourceLoader.exists(CITY_BUILDING_PATHS[6]) else rng.randi_range(0, 5)
+	var model_index := rng.randi_range(0, CITY_BUILDING_PATHS.size() - 1)
 	var model_path: String = CITY_BUILDING_PATHS[model_index]
 	if ResourceLoader.exists(model_path):
 		var packed := load(model_path) as PackedScene
