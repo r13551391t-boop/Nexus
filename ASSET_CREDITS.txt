@@ -21,10 +21,3 @@ License: CC0 1.0 Universal (public domain dedication)
 
 Vehicle and building GLB files are downloaded during the Android build and are not committed as binaries.
 
-
-Realistic player character: Casual Walker by tevy.dev, pinned v1 LOD0 GLB, 27,997 triangles, rigged with idle, walk, wave and look-around animations. License: CC0 1.0. Source: https://tevy.dev/models/casual-walker
-
-Realistic city building: Realistic City Building by Mint, 19,750 triangles, 3 embedded textures. License: CC0 1.0. Source: https://mint.gg/free-3d-models/realistic-city-building
-
-Realistic residential building: Realistic House by Mint, 18,800 triangles, 3 embedded textures. License: CC0 1.0. Source: https://mint.gg/free-3d-models/realistic-house
-These upgraded GLB assets are downloaded and validated during Android builds.
