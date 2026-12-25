@@ -57,9 +57,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p assets/characters
-          curl -L --fail --retry 3 "https://tevy.dev/models/casual-walker/v1/lod0.glb" -o assets/characters/nexus_hero.glb
-          test -s assets/characters/nexus_hero.glb
-          test "$(stat -c%s assets/characters/nexus_hero.glb)" -gt 1000000
+          BASE="https://huggingface.co/datasets/codepawl/quaternius-glb/resolve/main/engine"
+          curl -L --fail --retry 3 "$BASE/animatedmen__Male_Casual/animatedmen__Male_Casual.glb?download=true" -o assets/characters/male_casual.glb
+          test -s assets/characters/male_casual.glb
 
       - name: Download CC0 vehicle and city assets
         run: |
@@ -76,11 +76,7 @@ jobs:
           curl -L --fail --retry 3 "$BASE/buildings__Building4/buildings__Building4.glb?download=true" -o assets/buildings/building_4.glb
           curl -L --fail --retry 3 "$BASE/buildings__House1/buildings__House1.glb?download=true" -o assets/buildings/house_1.glb
           curl -L --fail --retry 3 "$BASE/buildings__House2/buildings__House2.glb?download=true" -o assets/buildings/house_2.glb
-          curl -L --fail --retry 3 "https://mint.gg/free-3d-models/download/realistic-city-building.glb" -o assets/buildings/realistic_city_building.glb
-          curl -L --fail --retry 3 "https://mint.gg/free-3d-models/download/realistic-house.glb" -o assets/buildings/realistic_house.glb
-          find assets/vehicles assets/buildings -type f -size +0c | wc -l | grep -qx 12
-          test "$(stat -c%s assets/buildings/realistic_city_building.glb)" -gt 1000000
-          test "$(stat -c%s assets/buildings/realistic_house.glb)" -gt 1000000
+          find assets/vehicles assets/buildings -type f -size +0c | wc -l | grep -qx 10
 
       - name: Import NEXUS project
         run: |
