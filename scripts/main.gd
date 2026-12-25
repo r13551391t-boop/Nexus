@@ -77,6 +77,8 @@ var player_head_mesh: MeshInstance3D
 var player_visor_mesh: MeshInstance3D
 var skin_accent_meshes: Array[MeshInstance3D] = []
 var player_animation: AnimationPlayer
+var punch_arm: Node3D
+var punch_cooldown := 0.0
 var camera_yaw := 0.0
 var camera_pitch := 0.48
 var camera_look_sensitivity := 0.006
@@ -210,6 +212,7 @@ func _setup_input_map() -> void:
 	_add_key_action("sprint", [KEY_SHIFT])
 	_add_key_action("interact", [KEY_E])
 	_add_key_action("fire", [KEY_F])
+	_add_key_action("punch", [KEY_G])
 	_add_key_action("reload", [KEY_R])
 	_add_key_action("weapon_1", [KEY_1])
 	_add_key_action("weapon_2", [KEY_2])
@@ -487,6 +490,30 @@ func _create_player() -> void:
 		player.add_child(accent)
 		skin_accent_meshes.append(accent)
 
+	# A dedicated right-arm rig gives melee combat a visible wind-up and follow-through.
+	punch_arm = Node3D.new()
+	punch_arm.name = "MeleeArmRig"
+	punch_arm.position = Vector3(0.43, 1.42, -0.10)
+	player.add_child(punch_arm)
+	var forearm_mesh := CapsuleMesh.new()
+	forearm_mesh.radius = 0.13
+	forearm_mesh.height = 0.62
+	var forearm := MeshInstance3D.new()
+	forearm.name = "PunchForearm"
+	forearm.mesh = forearm_mesh
+	forearm.position = Vector3(0.0, -0.23, -0.04)
+	forearm.rotation.x = -0.22
+	forearm.material_override = _material(Color(0.12, 0.18, 0.24), 0.42, 0.38)
+	punch_arm.add_child(forearm)
+	var glove := MeshInstance3D.new()
+	glove.name = "PunchGlove"
+	var glove_mesh := SphereMesh.new()
+	glove_mesh.radius = 0.19
+	glove_mesh.height = 0.34
+	glove.mesh = glove_mesh
+	glove.position = Vector3(0.0, -0.49, -0.16)
+	glove.material_override = _material(Color(0.035, 0.055, 0.075), 0.28, 0.58)
+	punch_arm.add_child(glove)
 	add_child(player)
 
 
@@ -633,6 +660,10 @@ func _physics_process(delta: float) -> void:
 		_reload_weapon()
 	if Input.is_action_just_pressed("fire"):
 		_fire_weapon()
+	if Input.is_action_just_pressed("punch"):
+		_punch()
+	if punch_cooldown > 0.0:
+		punch_cooldown = maxf(0.0, punch_cooldown - delta)
 	if not player.is_on_floor():
 		player.velocity.y -= GRAVITY * delta
 	else:
@@ -838,6 +869,7 @@ func _create_hud() -> void:
 	_create_button(root, "◀", 0.10, 0.82, "move_left")
 	_create_button(root, "▶", 0.26, 0.82, "move_right")
 	_create_button(root, "JUMP", 0.86, 0.73, "jump")
+	_create_button(root, "PUNCH", 0.72, 0.73, "punch")
 	_create_button(root, "RUN", 0.86, 0.59, "sprint")
 	_create_button(root, "FIRE", 0.86, 0.89, "fire")
 	_create_button(root, "CAR", 0.72, 0.89, "interact")
@@ -1239,7 +1271,7 @@ func _create_button(root: Control, text_value: String, anchor_x: float, anchor_y
 	button.anchor_right = anchor_x
 	button.anchor_bottom = anchor_y
 	var is_direction := text_value in ["▲", "▼", "◀", "▶"]
-	var is_primary := action == "fire"
+	var is_primary := action == "fire" or action == "punch"
 	var button_size := Vector2(68.0, 60.0) if is_direction else (Vector2(90.0, 76.0) if is_primary else Vector2(78.0, 66.0))
 	button.offset_left = -button_size.x * 0.5
 	button.offset_right = button_size.x * 0.5
@@ -1251,6 +1283,8 @@ func _create_button(root: Control, text_value: String, anchor_x: float, anchor_y
 	var accent := Color(0.12, 0.78, 0.96)
 	if action == "fire":
 		accent = Color(1.0, 0.30, 0.22)
+	elif action == "punch":
+		accent = Color(1.0, 0.58, 0.16)
 	elif action == "jump":
 		accent = Color(0.12, 0.88, 0.92)
 	elif action == "sprint":
@@ -2767,6 +2801,46 @@ func _fire_weapon() -> void:
 			if crosshair_label != null:
 				crosshair_label.add_theme_color_override("font_color", Color(1.0, 0.2, 0.14))
 	_update_combat_hud()
+
+
+func _punch() -> void:
+	if driving or player == null or punch_cooldown > 0.0:
+		return
+	punch_cooldown = 0.62
+	if punch_arm != null and is_instance_valid(punch_arm):
+		punch_arm.rotation = Vector3.ZERO
+		var arm_tween := create_tween()
+		arm_tween.tween_property(punch_arm, "rotation:x", -1.18, 0.11).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		arm_tween.tween_property(punch_arm, "rotation:x", 0.12, 0.13).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+		arm_tween.tween_property(punch_arm, "rotation:x", 0.0, 0.18).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	var forward := -player.global_transform.basis.z
+	var best_target: CharacterBody3D
+	var best_distance := 2.65
+	for bot in bots:
+		if not is_instance_valid(bot):
+			continue
+		var offset := bot.global_position + Vector3.UP * 0.9 - (player.global_position + Vector3.UP * 1.0)
+		var distance := offset.length()
+		if distance > best_distance or distance < 0.01:
+			continue
+		var facing := forward.dot(offset.normalized())
+		if facing > 0.35:
+			best_distance = distance
+			best_target = bot
+	if best_target != null:
+		_damage_bot(best_target, 38)
+		var knockback := (best_target.global_position - player.global_position).normalized()
+		best_target.velocity.x = knockback.x * 5.5
+		best_target.velocity.z = knockback.z * 5.5
+		hit_flash_timer = 0.22
+		if crosshair_label != null:
+			crosshair_label.text = "✦"
+			crosshair_label.add_theme_color_override("font_color", Color(1.0, 0.42, 0.12))
+		if crime_cooldown <= 0.0:
+			wanted_level = mini(5, wanted_level + 1)
+			wanted_decay_timer = 18.0
+			crime_cooldown = 3.5
+			_update_wanted_hud()
 
 
 func _spawn_shot_tracer(start: Vector3, finish: Vector3) -> void:
