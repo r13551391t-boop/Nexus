@@ -2399,8 +2399,8 @@ func _create_building(pos: Vector3, width: float, height: float, depth: float, s
 				collision.add_child(shape)
 				building.add_child(collision)
 				building.set_meta("vehicle_half_extents", Vector2(CITY_BUILDING_SOURCE_WIDTHS[model_index] * scale_factor * 0.5, CITY_BUILDING_SOURCE_DEPTHS[model_index] * scale_factor * 0.5))
-				var actual_width := CITY_BUILDING_SOURCE_WIDTHS[model_index] * scale_factor
-				var actual_depth := CITY_BUILDING_SOURCE_DEPTHS[model_index] * scale_factor
+				var actual_width: float = CITY_BUILDING_SOURCE_WIDTHS[model_index] * scale_factor
+				var actual_depth: float = CITY_BUILDING_SOURCE_DEPTHS[model_index] * scale_factor
 				_add_imported_building_facade_details(building, actual_width, height, actual_depth)
 				_add_rooftop_architecture(building, actual_width, height, actual_depth)
 				add_child(building)
