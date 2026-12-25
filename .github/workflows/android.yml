@@ -147,6 +147,19 @@ jobs:
             adb pull /sdcard/nexus-screen.png build/nexus-emulator-screen.png
             grep -q "NEXUS_STARTUP_COMPLETE" build/android-logcat.txt
             ! grep -E "SCRIPT ERROR|Parse Error|FATAL EXCEPTION|Fatal signal" build/android-logcat.txt
+            ! grep -E "SceneShaderGLES3: Program linking failed|SkyShaderGLES3: Program linking failed|CanvasShaderGLES3: Program linking failed|Can't add child" build/android-logcat.txt
+            python3 -m pip install --quiet pillow
+            python3 - <<'PY'
+            from PIL import Image, ImageStat
+            image = Image.open("build/nexus-emulator-screen.png").convert("RGB")
+            stats = ImageStat.Stat(image)
+            mean = sum(stats.mean) / 3
+            extrema = image.getextrema()
+            spread = max(extrema[c][1] - extrema[c][0] for c in range(3))
+            if image.width < 640 or image.height < 360 or spread < 12 or mean > 248:
+                raise SystemExit(f"Rendered frame looks blank or invalid: {image.size}, mean={mean:.1f}, extrema={extrema}")
+            print(f"Rendered frame validated: {image.size}, mean luminance={mean:.1f}")
+            PY
 
       - name: Upload Android emulator diagnostics
         uses: actions/upload-artifact@v4
