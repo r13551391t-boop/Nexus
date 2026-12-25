@@ -4,10 +4,15 @@ on:
   push:
     branches:
       - main
+      - feature/3d-upgrade-skins
   pull_request:
     branches:
       - main
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -27,10 +32,43 @@ jobs:
           unzip -q Godot_v4.7.2-stable_linux.x86_64.zip
           chmod +x Godot_v4.7.2-stable_linux.x86_64
 
-      - name: Validate Project
+      - name: Download runtime assets
         run: |
+          set -euo pipefail
+          mkdir -p assets/characters assets/vehicles assets/buildings
+          BASE="https://huggingface.co/datasets/codepawl/quaternius-glb/resolve/main/engine"
+          curl -L --fail --retry 3 "https://tevy.dev/models/casual-walker/v1/lod0.glb" -o assets/characters/nexus_hero.glb
+          curl -L --fail --retry 3 "$BASE/cars__SportsCar/cars__SportsCar.glb?download=true" -o assets/vehicles/sports_car.glb
+          curl -L --fail --retry 3 "$BASE/cars__SportsCar2/cars__SportsCar2.glb?download=true" -o assets/vehicles/sports_car_2.glb
+          curl -L --fail --retry 3 "$BASE/cars__NormalCar1/cars__NormalCar1.glb?download=true" -o assets/vehicles/normal_car_1.glb
+          curl -L --fail --retry 3 "$BASE/cars__SUV/cars__SUV.glb?download=true" -o assets/vehicles/suv.glb
+          curl -L --fail --retry 3 "$BASE/buildings__Building2_Large/buildings__Building2_Large.glb?download=true" -o assets/buildings/building_2_large.glb
+          curl -L --fail --retry 3 "$BASE/buildings__Building3_Big/buildings__Building3_Big.glb?download=true" -o assets/buildings/building_3_big.glb
+          curl -L --fail --retry 3 "$BASE/buildings__Building3_Small/buildings__Building3_Small.glb?download=true" -o assets/buildings/building_3_small.glb
+          curl -L --fail --retry 3 "$BASE/buildings__Building4/buildings__Building4.glb?download=true" -o assets/buildings/building_4.glb
+          curl -L --fail --retry 3 "$BASE/buildings__House1/buildings__House1.glb?download=true" -o assets/buildings/house_1.glb
+          curl -L --fail --retry 3 "$BASE/buildings__House2/buildings__House2.glb?download=true" -o assets/buildings/house_2.glb
+          test "$(find assets -name '*.glb' -type f -size +0c | wc -l)" -eq 11
+
+      - name: Import and validate project resources
+        run: |
+          set -euo pipefail
+          ./Godot_v4.7.2-stable_linux.x86_64 \
+            --headless \
+            --editor \
+            --path . \
+            --import
           ./Godot_v4.7.2-stable_linux.x86_64 \
             --headless \
             --editor \
             --path . \
             --quit
+
+      - name: Runtime startup smoke test
+        run: |
+          set -euo pipefail
+          ./Godot_v4.7.2-stable_linux.x86_64 \
+            --headless \
+            --path . \
+            --quit-after 120 2>&1 | tee runtime.log
+          grep -q "NEXUS_STARTUP_COMPLETE" runtime.log

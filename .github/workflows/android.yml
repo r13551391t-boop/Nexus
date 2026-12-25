@@ -4,9 +4,17 @@ on:
   push:
     branches:
       - main
+      - feature/3d-upgrade-skins
     tags:
       - 'v*'
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
 
 permissions:
   contents: write
@@ -45,6 +53,31 @@ jobs:
           use-dotnet: false
           include-templates: true
 
+      - name: Download CC0 character asset
+        run: |
+          set -euo pipefail
+          mkdir -p assets/characters
+          BASE="https://huggingface.co/datasets/codepawl/quaternius-glb/resolve/main/engine"
+          curl -L --fail --retry 3 "$BASE/animatedmen__Male_Casual/animatedmen__Male_Casual.glb?download=true" -o assets/characters/male_casual.glb
+          test -s assets/characters/male_casual.glb
+
+      - name: Download CC0 vehicle and city assets
+        run: |
+          set -euo pipefail
+          mkdir -p assets/vehicles assets/buildings
+          BASE="https://huggingface.co/datasets/codepawl/quaternius-glb/resolve/main/engine"
+          curl -L --fail --retry 3 "$BASE/cars__SportsCar/cars__SportsCar.glb?download=true" -o assets/vehicles/sports_car.glb
+          curl -L --fail --retry 3 "$BASE/cars__SportsCar2/cars__SportsCar2.glb?download=true" -o assets/vehicles/sports_car_2.glb
+          curl -L --fail --retry 3 "$BASE/cars__NormalCar1/cars__NormalCar1.glb?download=true" -o assets/vehicles/normal_car_1.glb
+          curl -L --fail --retry 3 "$BASE/cars__SUV/cars__SUV.glb?download=true" -o assets/vehicles/suv.glb
+          curl -L --fail --retry 3 "$BASE/buildings__Building2_Large/buildings__Building2_Large.glb?download=true" -o assets/buildings/building_2_large.glb
+          curl -L --fail --retry 3 "$BASE/buildings__Building3_Big/buildings__Building3_Big.glb?download=true" -o assets/buildings/building_3_big.glb
+          curl -L --fail --retry 3 "$BASE/buildings__Building3_Small/buildings__Building3_Small.glb?download=true" -o assets/buildings/building_3_small.glb
+          curl -L --fail --retry 3 "$BASE/buildings__Building4/buildings__Building4.glb?download=true" -o assets/buildings/building_4.glb
+          curl -L --fail --retry 3 "$BASE/buildings__House1/buildings__House1.glb?download=true" -o assets/buildings/house_1.glb
+          curl -L --fail --retry 3 "$BASE/buildings__House2/buildings__House2.glb?download=true" -o assets/buildings/house_2.glb
+          find assets/vehicles assets/buildings -type f -size +0c | wc -l | grep -qx 10
+
       - name: Import NEXUS project
         run: |
           godot --headless --editor --path . --import
@@ -81,6 +114,54 @@ jobs:
             --export-debug "Android" build/NEXUS.apk
 
           test -s build/NEXUS.apk
+
+      - name: Enable KVM for Android emulator
+        run: |
+          set -euo pipefail
+          if [[ -e /dev/kvm ]]; then
+            sudo chmod 666 /dev/kvm
+            ls -l /dev/kvm
+            test -r /dev/kvm && test -w /dev/kvm
+          else
+            echo "ERROR: /dev/kvm is not available on this GitHub runner. Android Emulator 37+ requires hardware acceleration for x86_64 images."
+            exit 1
+          fi
+
+      - name: Install and launch on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-options: -no-window -gpu angle_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          disable-linux-hw-accel: auto
+          disable-animations: true
+          script: |
+            set -eu
+            adb logcat -c
+            adb install -r build/NEXUS.apk
+            adb shell monkey -p com.nexus.game 1
+            sleep 25
+            adb logcat -d -v time > build/android-logcat.txt
+            adb shell screencap -p /sdcard/nexus-screen.png
+            adb pull /sdcard/nexus-screen.png build/nexus-emulator-screen.png
+            grep -q "NEXUS_STARTUP_COMPLETE" build/android-logcat.txt
+            ! grep -E "SCRIPT ERROR|Parse Error|FATAL EXCEPTION|Fatal signal" build/android-logcat.txt
+            ! grep -E "SceneShaderGLES3: Program linking failed|SkyShaderGLES3: Program linking failed|CanvasShaderGLES3: Program linking failed|Can't add child" build/android-logcat.txt
+            python3 -m pip install --quiet pillow
+            python3 -c 'from PIL import Image, ImageStat; image=Image.open("build/nexus-emulator-screen.png").convert("RGB"); stats=ImageStat.Stat(image); mean=sum(stats.mean)/3; extrema=image.getextrema(); spread=max(extrema[k][1]-extrema[k][0] for k in range(3)); print(f"Rendered frame: {image.size}, mean={mean:.1f}, spread={spread}"); assert image.width >= 640 and image.height >= 360 and spread >= 12 and mean <= 248, f"Rendered frame looks blank or invalid: {image.size}, mean={mean:.1f}, spread={spread}"'
+
+      - name: Upload Android emulator diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: NEXUS-Android-Emulator-Diagnostics
+          path: |
+            build/nexus-emulator-screen.png
+            build/android-logcat.txt
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
