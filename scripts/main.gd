@@ -269,7 +269,7 @@ func _create_environment() -> void:
 	environment.ambient_light_energy = 0.75
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	# Subtle HDR bloom and color grading improve emissive signs, windows and vehicle lights.
-	environment.glow_enabled = true
+	environment.glow_enabled = not OS.has_feature("mobile")
 	environment.glow_intensity = 0.42
 	environment.glow_strength = 0.72
 	environment.glow_bloom = 0.06
@@ -992,7 +992,6 @@ func _create_main_menu(root: Control) -> void:
 	brand_line.add_theme_font_size_override("font_size", 10)
 	brand_line.add_theme_color_override("font_color", Color(0.22, 0.72, 0.92))
 	layout.add_child(brand_line)
-	layout.add_child(heading)
 	var subtitle := Label.new()
 	subtitle.text = "CITY OPERATIONS  /  SURVIVAL PROTOCOL"
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
