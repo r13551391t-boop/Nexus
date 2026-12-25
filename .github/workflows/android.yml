@@ -133,7 +133,7 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_2
-          emulator-options: -no-window -gpu swiftshader -no-snapshot -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu angle_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           disable-linux-hw-accel: auto
           disable-animations: true
           script: |
