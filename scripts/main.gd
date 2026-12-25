@@ -266,7 +266,8 @@ func _create_environment() -> void:
 	environment.sky = sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color(0.55, 0.68, 0.82)
-	environment.ambient_light_energy = 0.75
+	environment.ambient_light_energy = 0.82
+	environment.reflected_light_source = Environment.REFLECTION_SOURCE_BG
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	# Subtle HDR bloom and color grading improve emissive signs, windows and vehicle lights.
 	environment.glow_enabled = not OS.has_feature("mobile")
@@ -291,9 +292,10 @@ func _create_environment() -> void:
 	# A single cascaded sun shadow gives buildings, cars and characters grounded depth.
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 92.0
-	sun.shadow_bias = 0.075
-	sun.shadow_normal_bias = 1.15
+	sun.directional_shadow_max_distance = 110.0
+	sun.directional_shadow_fade_start = 0.82
+	sun.shadow_bias = 0.045
+	sun.shadow_normal_bias = 0.8
 	add_child(sun)
 	_update_day_night(0.0)
 
@@ -2311,6 +2313,65 @@ func _add_rooftop_architecture(building: Node3D, width: float, height: float, de
 	building.add_child(antenna)
 
 
+func _add_imported_building_facade_details(building: Node3D, width: float, height: float, depth: float) -> void:
+	# Add a restrained architectural glazing grid to imported building meshes.
+	# MultiMesh keeps the extra facade detail inexpensive on Android.
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.055, 0.16, 0.23, 0.92)
+	glass.metallic = 0.38
+	glass.roughness = 0.16
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var frame := _material(Color(0.12, 0.18, 0.22), 0.42, 0.48)
+	var columns := clampi(int(width / 3.2), 2, 5)
+	var floors := clampi(int(height / 3.3), 2, 9)
+	var pane := BoxMesh.new()
+	pane.size = Vector3(minf(1.35, width / float(columns) * 0.62), 1.55, 0.075)
+	var frame_mesh := BoxMesh.new()
+	frame_mesh.size = Vector3(pane.size.x + 0.12, pane.size.y + 0.12, 0.10)
+	var glass_multi := MultiMesh.new()
+	glass_multi.transform_format = MultiMesh.TRANSFORM_3D
+	glass_multi.mesh = pane
+	var frame_multi := MultiMesh.new()
+	frame_multi.transform_format = MultiMesh.TRANSFORM_3D
+	frame_multi.mesh = frame_mesh
+	var transforms: Array[Transform3D] = []
+	for floor_index in range(floors):
+		var y := 2.0 + float(floor_index) * ((height - 3.0) / float(maxi(1, floors - 1)))
+		if y > height - 1.0:
+			continue
+		for column_index in range(columns):
+			var x := (float(column_index) - float(columns - 1) * 0.5) * (width / float(columns))
+			for face in [-1.0, 1.0]:
+				var front_pos := Vector3(x, y, face * (depth * 0.5 + 0.055))
+				transforms.append(Transform3D(Basis.IDENTITY, front_pos))
+				var side_pos := Vector3(face * (width * 0.5 + 0.055), y, x * depth / width)
+				transforms.append(Transform3D(Basis(Vector3.UP, PI * 0.5), side_pos))
+	glass_multi.instance_count = transforms.size()
+	frame_multi.instance_count = transforms.size()
+	for index in range(transforms.size()):
+		glass_multi.set_instance_transform(index, transforms[index])
+		frame_multi.set_instance_transform(index, transforms[index])
+	var glass_instance := MultiMeshInstance3D.new()
+	glass_instance.name = "FacadeGlass"
+	glass_instance.multimesh = glass_multi
+	glass_instance.material_override = glass
+	building.add_child(glass_instance)
+	var frame_instance := MultiMeshInstance3D.new()
+	frame_instance.name = "FacadeWindowFrames"
+	frame_instance.multimesh = frame_multi
+	frame_instance.material_override = frame
+	building.add_child(frame_instance)
+	# Continuous floor bands and corner piers make the facade read as architecture.
+	for floor_index in range(floors + 1):
+		var band := MeshInstance3D.new()
+		var band_mesh := BoxMesh.new()
+		band_mesh.size = Vector3(width + 0.10, 0.10, depth + 0.10)
+		band.mesh = band_mesh
+		band.position.y = minf(height - 0.08, 1.1 + float(floor_index) * (height / float(maxi(1, floors))))
+		band.material_override = frame
+		building.add_child(band)
+
+
 func _create_building(pos: Vector3, width: float, height: float, depth: float, style: int) -> void:
 	var building := Node3D.new()
 	building.position = pos
@@ -2338,7 +2399,10 @@ func _create_building(pos: Vector3, width: float, height: float, depth: float, s
 				collision.add_child(shape)
 				building.add_child(collision)
 				building.set_meta("vehicle_half_extents", Vector2(CITY_BUILDING_SOURCE_WIDTHS[model_index] * scale_factor * 0.5, CITY_BUILDING_SOURCE_DEPTHS[model_index] * scale_factor * 0.5))
-				_add_rooftop_architecture(building, CITY_BUILDING_SOURCE_WIDTHS[model_index] * scale_factor, height, CITY_BUILDING_SOURCE_DEPTHS[model_index] * scale_factor)
+				var actual_width := CITY_BUILDING_SOURCE_WIDTHS[model_index] * scale_factor
+				var actual_depth := CITY_BUILDING_SOURCE_DEPTHS[model_index] * scale_factor
+				_add_imported_building_facade_details(building, actual_width, height, actual_depth)
+				_add_rooftop_architecture(building, actual_width, height, actual_depth)
 				add_child(building)
 				buildings.append(building)
 				return
