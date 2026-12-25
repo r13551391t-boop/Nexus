@@ -130,7 +130,7 @@ func _create_startup_diagnostic() -> void:
 	startup_overlay.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 1.0))
 	startup_overlay.add_theme_constant_override("shadow_offset_x", 2)
 	startup_overlay.add_theme_constant_override("shadow_offset_y", 2)
-	startup_overlay.text = "NEXUS STARTUP CHECK\\n" + startup_stage
+	startup_overlay.text = "NEXUS STARTUP CHECK\n" + startup_stage
 	startup_overlay.visible = true
 	layer.add_child(startup_overlay)
 
@@ -138,7 +138,7 @@ func _create_startup_diagnostic() -> void:
 func _startup_checkpoint(stage: String) -> void:
 	startup_stage = stage
 	if startup_overlay != null:
-		startup_overlay.text = "NEXUS STARTUP CHECK\\nExecuting: " + startup_stage
+		startup_overlay.text = "NEXUS STARTUP CHECK\nExecuting: " + startup_stage
 		startup_overlay.visible = true
 	await get_tree().process_frame
 
@@ -202,8 +202,7 @@ func _ready() -> void:
 	startup_elapsed = 0.0
 	print("NEXUS_STARTUP_COMPLETE")
 	if startup_overlay != null:
-		startup_overlay.text = "NEXUS DIAGNOSTIC // STARTUP COMPLETE\\n3D scene initialized. If you can read this, the game script and 2D display are running; report whether the 3D world is visible behind it."
-		startup_overlay.visible = true
+		startup_overlay.visible = false
 
 
 func _setup_input_map() -> void:
@@ -604,7 +603,7 @@ func _process(delta: float) -> void:
 	startup_elapsed += delta
 	if not startup_complete and startup_elapsed >= 2.0 and startup_overlay != null:
 		startup_overlay.visible = true
-		startup_overlay.text = "NEXUS STARTUP CHECK\\nLast completed step: " + startup_stage + "\\nIf this remains visible, startup stopped here."
+		startup_overlay.text = "NEXUS STARTUP CHECK\nLast completed step: " + startup_stage + "\nIf this remains visible, startup stopped here."
 	_update_day_night(delta)
 	_update_weather(delta)
 	if player == null or camera == null:
