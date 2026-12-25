@@ -160,7 +160,7 @@ const CITY_BUILDING_PATHS := [
 ]
 const CITY_BUILDING_SOURCE_HEIGHTS := [5.9176, 5.6774, 5.6774, 5.4865, 3.1794, 2.9260]
 const CITY_BUILDING_SOURCE_WIDTHS := [5.7165, 4.7052, 3.0522, 4.6438, 2.5569, 3.6436]
-const CITY_BUILDING_SOURCE_DEPTHS := [2.2195, 4.3906, 4.3960, 4.6438, 3.8696, 3.0843]
+const CITY_BUILDING_SOURCE_DEPTHS := [2.2195, 4.3906, 4.3960, 3.8558, 3.8696, 3.0843]
 
 
 func _ready() -> void:
@@ -1431,8 +1431,8 @@ func _create_city() -> void:
 			continue
 		_create_road(Vector3(float(i) * 34.0, 0.035, 0.0), Vector2(10.0, 250.0))
 		_create_road(Vector3(0.0, 0.04, float(i) * 34.0), Vector2(250.0, 10.0))
-	for x in range(-3, 4):
-		for z in range(-3, 4):
+	for x in range(-2, 3):
+		for z in range(-2, 3):
 			if abs(x) < 2 and abs(z) < 2:
 				continue
 			var pos := Vector3(float(x) * 34.0 + 15.0, 0.0, float(z) * 34.0 + 15.0)
