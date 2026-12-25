@@ -141,7 +141,7 @@ func _startup_checkpoint(stage: String) -> void:
 	await get_tree().process_frame
 
 
-const HERO_MODEL_PATH := "res://assets/characters/male_casual.glb"
+const HERO_MODEL_PATH := "res://assets/characters/nexus_hero.glb"
 const SPORT_CAR_PATHS := [
 	"res://assets/vehicles/sports_car.glb",
 	"res://assets/vehicles/sports_car_2.glb",
@@ -154,11 +154,13 @@ const CITY_BUILDING_PATHS := [
 	"res://assets/buildings/building_3_small.glb",
 	"res://assets/buildings/building_4.glb",
 	"res://assets/buildings/house_1.glb",
-	"res://assets/buildings/house_2.glb"
+	"res://assets/buildings/house_2.glb",
+	"res://assets/buildings/realistic_city_building.glb",
+	"res://assets/buildings/realistic_house.glb"
 ]
-const CITY_BUILDING_SOURCE_HEIGHTS := [5.9176, 5.6774, 5.6774, 5.4865, 3.1794, 2.9260]
-const CITY_BUILDING_SOURCE_WIDTHS := [5.7165, 4.7052, 3.0522, 4.6438, 2.5569, 3.6436]
-const CITY_BUILDING_SOURCE_DEPTHS := [2.2195, 4.3906, 4.3960, 3.8558, 3.8696, 3.0843]
+const CITY_BUILDING_SOURCE_HEIGHTS := [5.9176, 5.6774, 5.6774, 5.4865, 3.1794, 2.9260, 1.88, 1.89]
+const CITY_BUILDING_SOURCE_WIDTHS := [5.7165, 4.7052, 3.0522, 4.6438, 2.5569, 3.6436, 1.29, 1.82]
+const CITY_BUILDING_SOURCE_DEPTHS := [2.2195, 4.3906, 4.3960, 3.8558, 3.8696, 3.0843, 1.15, 1.42]
 
 
 func _ready() -> void:
@@ -440,7 +442,7 @@ func _create_player() -> void:
 
 	var imported_character := false
 	if ResourceLoader.exists(HERO_MODEL_PATH):
-		_attach_animated_character(player, 0.38, "Man_Idle")
+		_attach_animated_character(player, 1.0, "idle")
 		imported_character = player.get_node_or_null("ImportedCharacter") != null
 		if imported_character:
 			var imported_animators := player.get_node("ImportedCharacter").find_children("*", "AnimationPlayer", true, false)
@@ -2160,8 +2162,8 @@ func _create_pedestrians() -> void:
 		npc.add_child(legs)
 		# Use the imported animated character asset for half the crowd; retain
 		# lightweight procedural pedestrians for the remaining mobile-friendly mix.
-		if i % 2 == 0 and ResourceLoader.exists(HERO_MODEL_PATH):
-			var crowd_animator := _attach_animated_character(npc, rng.randf_range(0.31, 0.35), "Man_Walk")
+		if i % 3 == 0 and ResourceLoader.exists(HERO_MODEL_PATH):
+			var crowd_animator := _attach_animated_character(npc, rng.randf_range(0.82, 0.90), "walk")
 			if crowd_animator != null:
 				torso.visible = false
 				head.visible = false
@@ -2376,7 +2378,7 @@ func _create_building(pos: Vector3, width: float, height: float, depth: float, s
 	var building := Node3D.new()
 	building.position = pos
 	building.name = "CityBuilding"
-	var model_index := rng.randi_range(0, CITY_BUILDING_PATHS.size() - 1)
+	var model_index := rng.randi_range(6, CITY_BUILDING_PATHS.size() - 1) if ResourceLoader.exists(CITY_BUILDING_PATHS[6]) else rng.randi_range(0, 5)
 	var model_path: String = CITY_BUILDING_PATHS[model_index]
 	if ResourceLoader.exists(model_path):
 		var packed := load(model_path) as PackedScene
@@ -2794,7 +2796,7 @@ func _create_bots() -> void:
 		bot.add_child(head)
 		var imported_bot := false
 		if ResourceLoader.exists(HERO_MODEL_PATH):
-			var bot_animator := _attach_animated_character(bot, 0.38, "Man_Idle")
+			var bot_animator := _attach_animated_character(bot, 0.96, "idle")
 			imported_bot = bot.get_node_or_null("ImportedCharacter") != null
 			if bot_animator != null:
 				bot.set_meta("animation_player", bot_animator)
