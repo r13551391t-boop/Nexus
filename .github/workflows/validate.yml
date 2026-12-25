@@ -50,7 +50,7 @@ jobs:
           curl -L --fail --retry 3 "$BASE/buildings__House2/buildings__House2.glb?download=true" -o assets/buildings/house_2.glb
           curl -L --fail --retry 3 "https://mint.gg/free-3d-models/download/realistic-city-building.glb" -o assets/buildings/realistic_city_building.glb
           curl -L --fail --retry 3 "https://mint.gg/free-3d-models/download/realistic-house.glb" -o assets/buildings/realistic_house.glb
-          test "$(find assets -name '*.glb' -type f -size +0c | wc -l)" -eq 12
+          test "$(find assets -name '*.glb' -type f -size +0c | wc -l)" -eq 13
 
       - name: Import and validate project resources
         run: |
